@@ -1,0 +1,294 @@
+{
+  "name": "KIUQ - CRM Inbox AI Draft Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-message",
+        "options": {}
+      },
+      "name": "Inbox Message Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-inbox-message-0002"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'CHANGE_ME_SECRET') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.message || !b.message_id) throw new Error('message and message_id are required');\nreturn [{ json: { message_id: b.message_id, platform: b.platform || 'unknown', customer_name: b.customer_name || 'Customer', message: b.message, product_model: b.product_model || '', order_id: b.order_id || '' } }];"
+      },
+      "name": "Prepare Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://YOUR-PRODUCT-HUB-DOMAIN/api/products?model={{ encodeURIComponent($json.product_model) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Get Product From Hub",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Prepare Message').first().json;\nconst product = JSON.stringify($input.first().json).slice(0, 6000);\nconst prompt = `You are a customer service assistant for KIUQ, a seller of Typhon Machinery heavy equipment (mini excavators, skid steers, wheel loaders, forklifts).\nCustomer message from ${msg.platform}: \"${msg.message}\"\nCustomer name: ${msg.customer_name}\nProduct data from our hub (may be empty): ${product}\nRules:\n- Use only facts from the product data. Never promise a price, discount, delivery date, warranty or stock level unless it appears in the data.\n- Refunds, disputes, damage, legal threats, payment problems or anything you are unsure about: set needs_human to true.\n- Reply in the customer's language, friendly and professional, under 120 words.\nReturn ONLY valid JSON with keys: category (pricing|specs|shipping|availability|payment|complaint|technical|other), sentiment (positive|neutral|negative), urgency (low|medium|high), needs_human (boolean), reasons (string), draft_reply (string), questions_to_ask (array of strings).`;\nreturn [{ json: { startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1200 } } } }];"
+      },
+      "name": "Build Gemini Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Classify & Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Prepare Message').first().json;\nconst latency_ms = Date.now() - ($('Build Gemini Prompt').first().json.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet r;\ntry { r = JSON.parse(raw); }\ncatch (e) { r = { category: 'other', sentiment: 'neutral', urgency: 'high', needs_human: true, reasons: 'AI output could not be parsed', draft_reply: '', questions_to_ask: [] }; }\nconst escalate = r.needs_human === true || r.urgency === 'high' || r.sentiment === 'negative';\nreturn [{ json: { ...msg, ...r, escalate, latency_ms } }];"
+      },
+      "name": "Parse Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.escalate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Needs Human Attention?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://YOUR-CRM-DOMAIN/api/messages/{{ $json.message_id }}/escalate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Escalate In CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://YOUR-CRM-DOMAIN/api/messages/{{ $json.message_id }}/draft",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Save Draft In CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "CHANGE_ME_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'crm-inbox-draft', department: 'crm', platform: $json.platform, ref_id: $json.message_id, category: $json.category, sentiment: $json.sentiment, urgency: $json.urgency, needs_human: $json.needs_human, status: $json.escalate ? 'escalated' : 'drafted', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Classify & Draft').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Classify & Draft').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        520
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Inbox Message Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Message": {
+      "main": [
+        [
+          {
+            "node": "Get Product From Hub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Product From Hub": {
+      "main": [
+        [
+          {
+            "node": "Build Gemini Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Result": {
+      "main": [
+        [
+          {
+            "node": "Needs Human Attention?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Human Attention?": {
+      "main": [
+        [
+          {
+            "node": "Escalate In CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Draft In CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Gemini Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Classify & Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Classify & Draft": {
+      "main": [
+        [
+          {
+            "node": "Parse Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

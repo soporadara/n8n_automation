@@ -1,0 +1,26 @@
+# Dependencies
+/vendor/
+node_modules/
+
+# Environment & Secrets
+.env
+.env.backup
+.env.production
+All_update/kiuq-n8n/.env.local
+All_update/kiuq-n8n/.runtime/
+All_update/kiuq-n8n/workflows/.removed_backup/
+
+# Laravel Storage & Caches
+/storage/logs/*.log
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*.php
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.phpunit.result.cache
+.idea/
+.vscode/

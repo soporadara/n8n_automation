@@ -1,0 +1,265 @@
+{
+  "name": "KIUQ - New Product Launch Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-product",
+        "options": {}
+      },
+      "name": "New Product Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst p = item.body;\nconst missing = ['model', 'category', 'specs'].filter(k => !p[k]);\nif (missing.length) throw new Error('Missing fields: ' + missing.join(', '));\nconst prompt = `You write marketplace listings for heavy equipment sold by KIUQ (Typhon Machinery).\nUse ONLY the facts in the product data. Never invent specs, numbers, certifications or warranty terms. If a fact is missing, leave it out.\nReturn ONLY valid JSON with these keys: ebay_title (max 80 chars), bullets (array of 5 strings), description_html (clean professional HTML for eBay, no scripts, no external styles), description_text (plain text version), keywords (array of 10 strings), social_caption (under 220 chars).\nProduct data: ${JSON.stringify(p)}`;\nreturn [{ json: { product: p, claudeBody: { model: 'claude-sonnet-5-5', max_tokens: 2500, messages: [{ role: 'user', content: prompt }] } } }];"
+      },
+      "name": "Validate & Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.claudeBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Claude - Draft Listing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const product = $('Validate & Build Prompt').first().json.product;\nconst raw = $input.first().json.content[0].text.replace(/```json|```/g, '').trim();\nlet draft;\ntry { draft = JSON.parse(raw); }\ncatch (e) { return [{ json: { product, draft: null, qc_passed: false, qc_issues: ['AI returned invalid JSON'] } }]; }\nconst issues = [];\nif (!draft.ebay_title || draft.ebay_title.length > 80) issues.push('eBay title missing or over 80 characters');\nif (!Array.isArray(draft.bullets) || draft.bullets.length < 3) issues.push('Fewer than 3 bullets');\nif (/<script/i.test(draft.description_html || '')) issues.push('Script tag found in HTML');\nconst banned = ['guarantee', 'best in the world', '100% safe', 'risk free'];\nconst text = JSON.stringify(draft).toLowerCase();\nbanned.forEach(w => { if (text.includes(w)) issues.push('Banned phrase: ' + w); });\n// Every number in the draft must exist in the product data (catches invented specs)\nconst allowed = new Set(JSON.stringify(product).match(/\\d+(\\.\\d+)?/g) || []);\nconst used = (draft.description_text || '').match(/\\d+(\\.\\d+)?/g) || [];\nconst invented = [...new Set(used.filter(n => !allowed.has(n)))];\nif (invented.length) issues.push('Numbers not found in product data: ' + invented.join(', '));\nreturn [{ json: { product, draft, qc_passed: issues.length === 0, qc_issues: issues } }];"
+      },
+      "name": "Parse & QC Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.qc_passed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "QC Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { product, draft } = $input.first().json;\nconst due = d => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);\nconst m = product.model;\nreturn [\n  { json: { title: `[Graphic] Listing images and banner - ${m}`, team: 'Digital Media', role: 'Graphic', due: due(2), notes: 'Use approved images from the product hub.' } },\n  { json: { title: `[Video] Product video and short clips - ${m}`, team: 'Digital Media', role: 'Video', due: due(3), notes: 'One full video plus 15s vertical cut for social.' } },\n  { json: { title: `[Listing] Publish ${m} (eBay / Walmart / Amazon / sites)`, team: 'Digital Media', role: 'Listing', due: due(3), notes: 'AI draft attached. Human approval required before publishing.', draft } },\n  { json: { title: `[Content] Blog and social posts - ${m}`, team: 'Digital Media', role: 'Content', due: due(5), notes: 'Social caption draft: ' + (draft.social_caption || ''), keywords: draft.keywords } }\n];"
+      },
+      "name": "Build Team Tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "name": "Create Kanban Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[QC FIX] AI draft failed checks - ' + $json.product.model, team: 'Digital Media', role: 'QC', notes: $json.qc_issues.join('; ') }) }}",
+        "options": {}
+      },
+      "name": "Create QC Fix Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-product-launch', department: 'digital', platform: 'listing', ref_id: $json.product.model, qc_passed: $json.qc_passed, qc_issues: $json.qc_issues, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'claude-sonnet-5-5', input_tokens: $('Claude - Draft Listing').first().json.usage?.input_tokens, output_tokens: $('Claude - Draft Listing').first().json.usage?.output_tokens }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        520
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "New Product Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Claude - Draft Listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude - Draft Listing": {
+      "main": [
+        [
+          {
+            "node": "Parse & QC Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & QC Check": {
+      "main": [
+        [
+          {
+            "node": "QC Passed?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC Passed?": {
+      "main": [
+        [
+          {
+            "node": "Build Team Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create QC Fix Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Team Tasks": {
+      "main": [
+        [
+          {
+            "node": "Create Kanban Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

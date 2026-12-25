@@ -1,0 +1,174 @@
+{
+  "name": "KIUQ - Digital: Graphic & Video Creative Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "creative-brief",
+        "options": {}
+      },
+      "name": "Creative Brief Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-creative-0007"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'CHANGE_ME_SECRET') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.model && !b.store_name) throw new Error('model or store_name is required');\nconst prompt = `You are a Creative Director for KIUQ / Typhon Machinery.\nGenerate: (1) Product Listing & 7-Platform Social Poster Brief, (2) eBay Store Renovation Pack (store logo direction, hero banner copy, store banner video concept), and (3) 15-second Vertical Video/Reels Shot List for: ${JSON.stringify(b)}.\nReturn ONLY valid JSON: { banner_headline, banner_callouts (array of 4), ebay_store_renovation: { logo_direction, store_banner_copy, banner_video_concept }, color_direction, video_hook_3s, shot_list (array of 5 strings), voiceover_script }.`;\nreturn [{ json: { req: { ...b, model: b.model || b.store_name }, startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2200 } } } }];"
+      },
+      "name": "Build Creative Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Creative Brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Build Creative Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet brief; try { brief = JSON.parse(raw); } catch(e) { brief = {}; }\nconst m = prev.req.model;\nconst due = new Date(Date.now()+2*86400000).toISOString().slice(0,10);\nreturn [\n  { json: { title: `[Graphic Brief] Banners & Spec Cards - ${m}`, team: 'Digital Media', role: 'Graphic', due, notes: 'Headline: ' + (brief.banner_headline||'') + ' | Callouts: ' + (brief.banner_callouts||[]).join(', '), draft: brief, model_ref: m, latency_ms } },\n  { json: { title: `[Video Script] 15s Vertical + Promo - ${m}`, team: 'Digital Media', role: 'Video', due, notes: 'Hook: ' + (brief.video_hook_3s||'') + ' | Shots: ' + (brief.shot_list||[]).join(' -> '), draft: brief, model_ref: m, latency_ms } }\n];"
+      },
+      "name": "Split Graphic & Video Tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-KANBAN-DOMAIN/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Create Graphic & Video Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "CHANGE_ME_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-creative-brief', department: 'digital', platform: 'graphic_video', ref_id: $json.model_ref, qc_passed: true, status: 'drafted', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Creative Brief').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Creative Brief').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Creative Brief Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Creative Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Creative Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Creative Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Creative Brief": {
+      "main": [
+        [
+          {
+            "node": "Split Graphic & Video Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Graphic & Video Tasks": {
+      "main": [
+        [
+          {
+            "node": "Create Graphic & Video Tasks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

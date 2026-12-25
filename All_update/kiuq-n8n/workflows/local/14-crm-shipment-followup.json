@@ -1,0 +1,179 @@
+{
+  "name": "KIUQ - CRM: Shipment & Driver/Port Follow-Up",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shipment-followup",
+        "options": {}
+      },
+      "name": "Shipment Follow-Up Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-ship-fu-0014"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.shipment_id || !b.customer_name) throw new Error('shipment_id and customer_name are required');\nconst prompt = `You assist KIUQ Logistics (Kai & Sophorn) with active heavy-equipment shipment follow-ups.\nShipment data: ${JSON.stringify(b)}.\nNever invent a delivery date or tracking status not present in the data. Draft 3 concise messages for human approval:\n1) driver_or_port_check (SMS/call script for trucking driver or port/warehouse)\n2) customer_update (polite status update to the buyer)\n3) escalation_needed (boolean, true if delayed/damaged/stuck at port).\nReturn ONLY valid JSON: { driver_or_port_check, customer_update, escalation_needed, urgency (low|medium|high), reasons }.`;\nreturn [{ json: { req: b, startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1200 } } } }];"
+      },
+      "name": "Build Shipment Follow-Up Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Draft Follow-Ups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "kiuq-gemini-cred",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Build Shipment Follow-Up Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet out; try { out = JSON.parse(raw); } catch(e) { out = { escalation_needed: true, urgency: 'high', reasons: 'Parse error' }; }\nreturn [{ json: { req: prev.req, out, latency_ms } }];"
+      },
+      "name": "Parse Shipment Follow-Up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Shipment Follow-Up] ' + $json.req.shipment_id + ' - ' + $json.req.customer_name, team: 'CRM Logistic', role: 'Logistics', due: new Date(Date.now()+86400000).toISOString().slice(0,10), notes: 'Driver/Port check + Customer update drafted for Kai & Sophorn (human approval required).', draft: $json.out }) }}",
+        "options": {}
+      },
+      "name": "Create Logistics Follow-Up Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'crm-shipment-followup', department: 'crm', platform: 'logistics', ref_id: $json.req.shipment_id, category: 'shipping', urgency: $json.out.urgency || 'medium', needs_human: !!$json.out.escalation_needed, status: $json.out.escalation_needed ? 'escalated' : 'drafted', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Draft Follow-Ups').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Draft Follow-Ups').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Shipment Follow-Up Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Shipment Follow-Up Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Shipment Follow-Up Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Draft Follow-Ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Draft Follow-Ups": {
+      "main": [
+        [
+          {
+            "node": "Parse Shipment Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Shipment Follow-Up": {
+      "main": [
+        [
+          {
+            "node": "Create Logistics Follow-Up Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf14ShipFu01"
+}

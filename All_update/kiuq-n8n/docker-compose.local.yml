@@ -1,0 +1,54 @@
+# LOCALHOST stack: n8n + Postgres + mock API. Run: docker compose -f docker-compose.local.yml --env-file .env.local up -d
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: n8n
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./db/seed_people.sql:/docker-entrypoint-initdb.d/20-seed-people.sql:ro
+    ports: ["127.0.0.1:5432:5432"]   # local only, handy for DBeaver/Metabase
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d n8n"]
+      interval: 10s
+      retries: 10
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:5678:5678"]
+    extra_hosts: ["host.docker.internal:host-gateway"]   # reach your existing system running on this PC
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: ${DB_USER}
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false"
+      WEBHOOK_URL: http://localhost:5678/
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Phnom_Penh
+      TZ: Asia/Phnom_Penh
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  mock:   # stands in for your kanban, CRM and product hub while testing
+    image: node:20-alpine
+    restart: unless-stopped
+    working_dir: /app
+    volumes: ["./mock:/app:ro"]
+    command: node server.js
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pg_data:
+  n8n_data:

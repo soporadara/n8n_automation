@@ -1,0 +1,204 @@
+{
+  "name": "KIUQ - Digital: SMM Weekly Social Calendar",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smm-calendar",
+        "options": {}
+      },
+      "name": "SMM Calendar Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "kiuq-wh-smm-cal-0006"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1"
+            }
+          ]
+        }
+      },
+      "name": "Every Monday 08:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json || {};\nif (item.headers && item.headers['x-webhook-secret'] !== 'CHANGE_ME_SECRET') throw new Error('Unauthorized');\nconst nextWeekStart = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);\nconst b = item.body || { campaign: 'Next-Week 7-Platform Heavy Equipment Calendar', publish_week_start: nextWeekStart, models: ['TY-100 Mini Excavator', 'Skid Steer', 'Wheel Loader', 'Forklift'], platforms: ['Facebook', 'Instagram', 'X', 'Tumblr', 'YouTube', 'Pinterest', 'TikTok'] };\nconst prompt = `You are the Social Media Strategist AI for KIUQ / Typhon Machinery.\nIMPORTANT: Produce content 1 FULL WEEK AHEAD (publish week starting ${b.publish_week_start || nextWeekStart}).\nCover ALL 7 platforms: Facebook, Instagram, X (Twitter), Tumblr, YouTube (Shorts), Pinterest, TikTok.\nInclude trending heavy-equipment angles, poster headlines, hooks, captions (tailored per platform), and hashtags.\nCampaign: ${JSON.stringify(b)}.\nReturn ONLY valid JSON: { week_theme, publish_week_start, posts: [ { publish_date, platform, format (poster|reel|short|pin|thread), hook, caption, hashtags (array of 6), poster_or_video_brief } ] }.`;\nreturn [{ json: { campaign: b.campaign || 'Next-Week 7-Platform SMM Calendar', startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 3200 } } } }];"
+      },
+      "name": "Build SMM Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Draft SMM Calendar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Build SMM Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet cal; try { cal = JSON.parse(raw); } catch(e) { cal = { week_theme: prev.campaign, posts: [] }; }\nreturn [{ json: { campaign: prev.campaign, calendar: cal, qc_passed: Array.isArray(cal.posts) && cal.posts.length > 0, latency_ms } }];"
+      },
+      "name": "Parse SMM Calendar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-KANBAN-DOMAIN/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[SMM Calendar] ' + $json.campaign, team: 'Digital Media', role: 'SMM', due: new Date(Date.now()+2*86400000).toISOString().slice(0,10), notes: '7-day AI social calendar ready for SMM review & scheduling.', draft: $json.calendar }) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Create SMM Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "CHANGE_ME_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-smm-calendar', department: 'digital', platform: 'social', ref_id: $json.campaign, qc_passed: $json.qc_passed, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Draft SMM Calendar').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Draft SMM Calendar').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "SMM Calendar Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build SMM Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Monday 08:30": {
+      "main": [
+        [
+          {
+            "node": "Build SMM Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build SMM Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Draft SMM Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Draft SMM Calendar": {
+      "main": [
+        [
+          {
+            "node": "Parse SMM Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse SMM Calendar": {
+      "main": [
+        [
+          {
+            "node": "Create SMM Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

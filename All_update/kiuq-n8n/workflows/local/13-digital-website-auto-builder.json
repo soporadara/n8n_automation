@@ -1,0 +1,209 @@
+{
+  "name": "KIUQ - Digital: Website Auto-Builder & Ecwid Clean-URL",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-builder",
+        "options": {}
+      },
+      "name": "Website Builder Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-web-build-0013"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json || {};\nif (item.headers && item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body || { brand_name: 'Typhon Machinery Daily Auto-Site', domain: 'typhon-auto-' + new Date().toISOString().slice(0,10) + '.com', website_class: 'Class 1', ecwid_store_id: '80100025' };\nconst prompt = `You are a Senior E-Commerce Website Architect for KIUQ / Typhon Machinery (Daily 07:30 AM 1-site-per-day factory).\nGenerate a complete launch-ready website blueprint for Brand: ${b.brand_name} | Domain: ${b.domain} | Class: ${b.website_class || 'Class 1'} | Ecwid Store ID: ${b.ecwid_store_id || '80100025'}.\nCRITICAL: Include Ecwid Clean-URL configuration (window.ec.config.storefrontUrls.cleanUrls = true + Apache .htaccess rules) to REMOVE #! from product links, and 5-image front product galleries.\nReturn ONLY valid JSON: { site_title, meta_description, homepage_sections, ecwid_clean_url_snippet, htaccess_clean_url_rules, initial_blog_topics (array of 10) }.`;\nreturn [{ json: { req: b, startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 3200 } } } }];"
+      },
+      "name": "Build Website Blueprint Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Generate Site Package",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "kiuq-gemini-cred",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Build Website Blueprint Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet bp; try { bp = JSON.parse(raw); } catch(e) { bp = {}; }\nconst passed = !!(bp.site_title && bp.ecwid_clean_url_snippet);\nreturn [{ json: { req: prev.req, blueprint: bp, qc_passed: passed, latency_ms } }];"
+      },
+      "name": "Package Website Blueprint",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Website Auto-Build] ' + $json.req.brand_name + ' (' + $json.req.domain + ')', team: 'Digital Media', role: 'Website', due: new Date(Date.now()+3*86400000).toISOString().slice(0,10), notes: 'Full AI website package + Ecwid clean-URL (#!-free) config + 10 blog topics ready. Human: deploy template on Hostinger, connect domain & test Ecwid checkout.', draft: $json.blueprint }) }}",
+        "options": {}
+      },
+      "name": "Create Website Launch Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-website-auto-builder', department: 'digital', platform: 'website', ref_id: $json.req.domain, qc_passed: $json.qc_passed, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Generate Site Package').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Generate Site Package').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Every Day 07:30 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Website Builder Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Website Blueprint Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Website Blueprint Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Generate Site Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Generate Site Package": {
+      "main": [
+        [
+          {
+            "node": "Package Website Blueprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Package Website Blueprint": {
+      "main": [
+        [
+          {
+            "node": "Create Website Launch Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Day 07:30 AM": {
+      "main": [
+        [
+          {
+            "node": "Build Website Blueprint Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf13WebBld01"
+}

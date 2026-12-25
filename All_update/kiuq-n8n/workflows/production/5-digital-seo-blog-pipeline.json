@@ -1,0 +1,174 @@
+{
+  "name": "KIUQ - Digital: Content & SEO Blog Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "blog-brief",
+        "options": {}
+      },
+      "name": "Blog Brief Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-blog-brief-0005"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'CHANGE_ME_SECRET') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.topic) throw new Error('topic is required');\nconst cls = b.website_class || 'Class 1';\nconst sites = Array.isArray(b.websites) ? b.websites : [b.website || 'typhonmachinery.com'];\nconst imgBase = b.image_host || 'https://lightcyan-weasel-711536.hostingersite.com/storage/';\nconst prompt = `You are an SEO Content Specialist for KIUQ / Typhon Machinery (9 website classes, 45+ sites).\nWrite a professional SEO blog draft for topic: \"${b.topic}\" | Website Class: ${cls} | Target sites: ${sites.join(', ')} | Primary keyword: ${b.keyword || b.topic}.\nRules: Include internal links and 2 authoritative external links. All product image URLs MUST use our server host (${imgBase}). No invented specs, no script tags.\nReturn ONLY valid JSON: { seo_title (max 60 chars), meta_description (max 155 chars), slug, website_class, target_websites (array), outline (array of H2), article_html, internal_links (array of 3), external_links (array of 2), image_urls (array), faq (array of {q,a}) }.`;\nreturn [{ json: { brief: { ...b, website_class: cls, websites: sites, image_host: imgBase }, startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 3200 } } } }];"
+      },
+      "name": "Validate & Build SEO Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Write SEO Blog",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Validate & Build SEO Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet draft; try { draft = JSON.parse(raw); } catch(e) { return [{ json: { brief: prev.brief, draft: null, qc_passed: false, qc_issues: ['Invalid JSON'], latency_ms } }]; }\nconst issues = [];\nif (!draft.seo_title || draft.seo_title.length > 65) issues.push('SEO title missing or >65 chars');\nif (!draft.article_html || draft.article_html.length < 300) issues.push('Article HTML too short');\nif (/<script/i.test(draft.article_html || '')) issues.push('Script tag found');\nconst imgs = Array.isArray(draft.image_urls) ? draft.image_urls : [];\nconst badImgs = imgs.filter(u => typeof u === 'string' && !u.includes('hostingersite.com') && !u.includes('kiuq.com') && !u.includes('typhon') && !u.startsWith('/'));\nif (badImgs.length) issues.push('External hotlinked images not hosted on KIUQ server: ' + badImgs.join(', '));\nreturn [{ json: { brief: prev.brief, draft, qc_passed: issues.length === 0, qc_issues: issues, latency_ms } }];"
+      },
+      "name": "QC Check Blog Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-KANBAN-DOMAIN/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: ($json.qc_passed ? '[Content Blog] ' : '[QC FIX Blog] ') + $json.brief.topic, team: 'Digital Media', role: 'Content', due: new Date(Date.now()+3*86400000).toISOString().slice(0,10), notes: 'AI SEO blog draft ready for Content Writer & QC approval. Issues: ' + ($json.qc_issues.join('; ') || 'None'), draft: $json.draft }) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Create Content Blog Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "CHANGE_ME_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-seo-blog', department: 'digital', platform: $json.brief.website || 'blog', ref_id: $json.brief.topic, qc_passed: $json.qc_passed, qc_issues: $json.qc_issues, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Write SEO Blog').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Write SEO Blog').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Blog Brief Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build SEO Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build SEO Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Write SEO Blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Write SEO Blog": {
+      "main": [
+        [
+          {
+            "node": "QC Check Blog Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC Check Blog Draft": {
+      "main": [
+        [
+          {
+            "node": "Create Content Blog Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

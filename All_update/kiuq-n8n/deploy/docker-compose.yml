@@ -1,0 +1,66 @@
+# KIUQ automation stack: Caddy (HTTPS + IP lock) -> n8n -> Postgres
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: n8n
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # runs once on first start: creates the kiuq_control database + tables
+      - ./schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./seed_people.sql:/docker-entrypoint-initdb.d/20-seed-people.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d n8n"]
+      interval: 10s
+      retries: 10
+    # no ports published: database is reachable only inside the Docker network
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: ${DB_USER}
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_HOST: ${N8N_DOMAIN}
+      N8N_PROTOCOL: https
+      N8N_PROXY_HOPS: "1"
+      WEBHOOK_URL: https://${N8N_DOMAIN}/
+      N8N_SECURE_COOKIE: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Phnom_Penh
+      TZ: Asia/Phnom_Penh
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    # no ports published: only Caddy can reach n8n
+
+  caddy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment:
+      N8N_DOMAIN: ${N8N_DOMAIN}
+      ADMIN_IPS: ${ADMIN_IPS}
+      BACKEND_IPS: ${BACKEND_IPS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [n8n]
+
+volumes:
+  pg_data:
+  n8n_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,205 @@
+{
+  "name": "KIUQ - CRM: Logistics & Freight Quote Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "logistics-quote",
+        "options": {}
+      },
+      "name": "Logistics Quote Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-log-quote-0011"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.product_model || !b.destination) throw new Error('product_model and destination are required');\nreturn [{ json: { quote_id: b.quote_id || ('FRT-' + Date.now()), product_model: b.product_model, destination: b.destination, customer_name: b.customer_name || 'Customer', liftgate: !!b.liftgate, residential: !!b.residential, startedAt: Date.now() } }];"
+      },
+      "name": "Validate Freight Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://127.0.0.1:3000/api/products?model={{ encodeURIComponent($json.product_model) }}",
+        "options": {}
+      },
+      "name": "Lookup Machine Weight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Freight Request').first().json;\nconst prod = JSON.stringify($input.first().json).slice(0, 4000);\nconst prompt = `You assist KIUQ Logistics (Kai & Sophorn) with heavy equipment freight quotes.\nRequest: ${JSON.stringify(req)}\nProduct specs: ${prod}\nNever invent a dollar freight price. Prepare a carrier quote checklist and a polite customer reply asking for any missing delivery details (forklift/dock availability, business hours).\nReturn ONLY valid JSON: { carrier_checklist (array of 5 strings), equipment_notes, customer_draft_reply }.`;\nreturn [{ json: { req, geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1200 } } } }];"
+      },
+      "name": "Build Freight Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Freight Checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "kiuq-gemini-cred",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Logistics Quote] ' + $('Validate Freight Request').first().json.product_model + ' -> ' + $('Validate Freight Request').first().json.destination, team: 'CRM Logistic', role: 'Logistics', due: new Date(Date.now()+86400000).toISOString().slice(0,10), notes: 'Prepared for Kai & Sophorn. AI checklist + customer draft attached (human approval required).', draft: JSON.parse(($json.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/```json|```/g,'').trim() || '{}') }) }}",
+        "options": {}
+      },
+      "name": "Create Logistics Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'crm-logistics-quote', department: 'crm', platform: 'logistics', ref_id: $('Validate Freight Request').first().json.quote_id, category: 'shipping', urgency: 'medium', status: 'drafted', model: 'gemini-3.5-flash-lite', latency_ms: Date.now() - $('Validate Freight Request').first().json.startedAt, input_tokens: $json.usageMetadata?.promptTokenCount, output_tokens: $json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Logistics Quote Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Freight Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Freight Request": {
+      "main": [
+        [
+          {
+            "node": "Lookup Machine Weight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Machine Weight": {
+      "main": [
+        [
+          {
+            "node": "Build Freight Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Freight Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Freight Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Freight Checklist": {
+      "main": [
+        [
+          {
+            "node": "Create Logistics Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf11LogQuot1"
+}

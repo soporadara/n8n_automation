@@ -1,0 +1,154 @@
+{
+  "name": "KIUQ - AI Monitor: Event Logger & Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-event",
+        "options": {}
+      },
+      "name": "AI Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-ai-event-0003"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body;\nif (!['crm', 'digital'].includes(b.department)) throw new Error('department must be crm or digital');\nif (!b.workflow || !b.status) throw new Error('workflow and status are required');\nconst alert = ['escalated', 'qc_failed', 'error'].includes(b.status) || b.urgency === 'high' || (b.latency_ms || 0) > 30000;\nconst text = `AI alert [${b.department}] ${b.workflow}: status=${b.status}` +\n  (b.platform ? ` platform=${b.platform}` : '') + (b.ref_id ? ` ref=${b.ref_id}` : '') +\n  (b.urgency ? ` urgency=${b.urgency}` : '') + (b.qc_issues && b.qc_issues.length ? ` issues=${b.qc_issues.join('; ')}` : '');\nreturn [{ json: {\n  workflow: b.workflow, department: b.department, platform: b.platform || null,\n  ref_id: b.ref_id ? String(b.ref_id) : null, category: b.category || null,\n  sentiment: b.sentiment || null, urgency: b.urgency || null,\n  needs_human: b.needs_human === undefined ? null : !!b.needs_human,\n  qc_passed: b.qc_passed === undefined ? null : !!b.qc_passed,\n  qc_issues: JSON.stringify(b.qc_issues || []), status: b.status, model: b.model || null,\n  latency_ms: b.latency_ms || null, input_tokens: b.input_tokens || null, output_tokens: b.output_tokens || null,\n  alert, alert_text: text } }];"
+      },
+      "name": "Normalize Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ai_events (workflow, department, platform, ref_id, category, sentiment, urgency, needs_human, qc_passed, qc_issues, status, model, latency_ms, input_tokens, output_tokens) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow, $json.department, $json.platform, $json.ref_id, $json.category, $json.sentiment, $json.urgency, $json.needs_human, $json.qc_passed, $json.qc_issues, $json.status, $json.model, $json.latency_ms, $json.input_tokens, $json.output_tokens] }}"
+        }
+      },
+      "name": "Save AI Event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        520,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "kiuq-pg-cred",
+          "name": "KIUQ Control DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Normalize Event').first().json.alert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Needs Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/alert",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Normalize Event').first().json.alert_text }) }}",
+        "options": {}
+      },
+      "name": "Send Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "AI Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Event": {
+      "main": [
+        [
+          {
+            "node": "Save AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Event": {
+      "main": [
+        [
+          {
+            "node": "Needs Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Alert?": {
+      "main": [
+        [
+          {
+            "node": "Send Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "92t6ZBpmMnqDUBkB"
+}

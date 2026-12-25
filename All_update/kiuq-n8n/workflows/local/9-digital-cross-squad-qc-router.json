@@ -1,0 +1,143 @@
+{
+  "name": "KIUQ - Digital: Cross-Squad QC Router (Team A <-> B)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cross-qc",
+        "options": {}
+      },
+      "name": "Cross-QC Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-cross-qc-0009"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.author_id || !b.task_title) throw new Error('author_id and task_title are required');\nreturn [{ json: { author_id: String(b.author_id).toLowerCase(), task_title: b.task_title, ref_id: b.ref_id || b.task_title } }];"
+      },
+      "name": "Validate Author",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT reviewer, s.display_name, s.team FROM v_cross_reviewers v JOIN staff s ON s.user_id = v.reviewer WHERE v.author = $1 ORDER BY random() LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.author_id] }}"
+        }
+      },
+      "name": "Pick Opposite-Team Reviewer",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        500,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "kiuq-pg-cred",
+          "name": "KIUQ Control DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Cross-QC] Review: ' + $('Validate Author').first().json.task_title, team: $json.team || 'Digital Media QC', role: 'QC', due: new Date(Date.now()+86400000).toISOString().slice(0,10), notes: 'Maker != Checker auto-assigned to ' + ($json.display_name || 'Opposite Team Lead') + ' (author: ' + $('Validate Author').first().json.author_id + ').' }) }}",
+        "options": {}
+      },
+      "name": "Assign Cross-QC Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-cross-squad-qc', department: 'digital', platform: 'qc', ref_id: $('Validate Author').first().json.ref_id, qc_passed: true, status: 'drafted', model: 'v_cross_reviewers' }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Cross-QC Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Author",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Author": {
+      "main": [
+        [
+          {
+            "node": "Pick Opposite-Team Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Opposite-Team Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Assign Cross-QC Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf09CrossQc1"
+}

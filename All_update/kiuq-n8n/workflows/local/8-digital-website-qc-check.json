@@ -1,0 +1,166 @@
+{
+  "name": "KIUQ - Digital: Website & Ecwid QC Checker",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-qc",
+        "options": {}
+      },
+      "name": "Website QC Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-web-qc-0008"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'local-secret') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.url || !/^https?:\\/\\//i.test(b.url)) throw new Error('Valid http(s) url is required');\nreturn [{ json: { url: b.url, site_name: b.site_name || b.url, startedAt: Date.now() } }];"
+      },
+      "name": "Validate Website URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch Website HTML",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Website URL').first().json;\nconst res = $input.first().json;\nconst status = res.statusCode || 0;\nconst html = String(res.body || res.data || '');\nconst issues = [];\nif (status !== 200) issues.push('HTTP status ' + status);\nif (!/<title>[^<]{5,}<\\/title>/i.test(html)) issues.push('Missing or short <title>');\nif (!/name=[\"']description[\"']/i.test(html)) issues.push('Missing meta description');\nif (/lorem ipsum/i.test(html)) issues.push('Placeholder Lorem Ipsum text found');\nconst hasEcwid = /ecwid|x-product|storefront/i.test(html);\nconst hasHashbang = /#!\\//i.test(html) || req.url.includes('#!');\nif (hasHashbang) issues.push('Ecwid #! hashbang URL detected \u2014 enable cleanUrls:true & .htaccess rewrite');\nconst latency_ms = Date.now() - req.startedAt;\nreturn [{ json: { site_name: req.site_name, url: req.url, http_status: status, has_ecwid: hasEcwid, clean_ecwid_urls: !hasHashbang, qc_passed: issues.length === 0, qc_issues: issues, latency_ms } }];"
+      },
+      "name": "Run Automated Website QC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: ($json.qc_passed ? '[Website QC PASS] ' : '[QC FIX Website] ') + $json.site_name, team: 'Digital Media', role: 'Website', due: new Date(Date.now()+86400000).toISOString().slice(0,10), notes: 'URL: ' + $json.url + ' | HTTP: ' + $json.http_status + ' | Ecwid detected: ' + $json.has_ecwid + ' | Issues: ' + ($json.qc_issues.join('; ') || 'None') }) }}",
+        "options": {}
+      },
+      "name": "Create Website QC Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "local-secret"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-website-qc', department: 'digital', platform: 'website', ref_id: $json.site_name, qc_passed: $json.qc_passed, qc_issues: $json.qc_issues, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'rule-engine', latency_ms: $json.latency_ms }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Website QC Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Website URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Website URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch Website HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Website HTML": {
+      "main": [
+        [
+          {
+            "node": "Run Automated Website QC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Automated Website QC": {
+      "main": [
+        [
+          {
+            "node": "Create Website QC Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf08WebQc001"
+}

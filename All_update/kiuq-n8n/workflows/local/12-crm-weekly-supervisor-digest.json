@@ -1,0 +1,113 @@
+{
+  "name": "KIUQ - AI Monitor: Weekly Supervisor Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 17 * * 6"
+            }
+          ]
+        }
+      },
+      "name": "Every Saturday 17:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT department, count(*) AS total_outputs, count(*) FILTER (WHERE status='escalated') AS escalated, count(*) FILTER (WHERE qc_passed=false) AS qc_failed, round(avg(latency_ms)) AS avg_ms, sum(coalesce(input_tokens,0)+coalesce(output_tokens,0)) AS tokens FROM ai_events WHERE created_at >= now() - interval '7 days' GROUP BY department ORDER BY department;",
+        "options": {}
+      },
+      "name": "Query Last 7 Days",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        260,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "kiuq-pg-cred",
+          "name": "KIUQ Control DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.department);\nif (!rows.length) return [{ json: { text: 'KIUQ Weekly AI Digest: no AI activity in the last 7 days.' } }];\nconst lines = rows.map(r => `${String(r.department).toUpperCase()}: ${r.total_outputs} runs | escalated ${r.escalated} | QC fail ${r.qc_failed} | avg ${r.avg_ms || 0}ms | ${r.tokens || 0} tokens`);\nreturn [{ json: { text: 'KIUQ Weekly AI Supervisor Digest (7d)\\n' + lines.join('\\n') } }];"
+      },
+      "name": "Format Weekly Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/alert",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      },
+      "name": "Send Weekly Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Saturday 17:00": {
+      "main": [
+        [
+          {
+            "node": "Query Last 7 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Last 7 Days": {
+      "main": [
+        [
+          {
+            "node": "Format Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weekly Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "id": "kiuqWf12WkDigst1"
+}

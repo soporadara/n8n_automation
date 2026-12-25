@@ -1,0 +1,174 @@
+{
+  "name": "KIUQ - Digital: Marketplace Listing Optimizer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "optimize-listing",
+        "options": {}
+      },
+      "name": "Optimize Listing Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "kiuq-wh-opt-list-0010"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nif (item.headers['x-webhook-secret'] !== 'CHANGE_ME_SECRET') throw new Error('Unauthorized');\nconst b = item.body;\nif (!b.current_title) throw new Error('current_title is required');\nconst prompt = `You optimize heavy equipment marketplace listings (eBay, Amazon, Walmart, Shopify, Websites) for KIUQ / Typhon Machinery.\nAudit this listing and suggest improvements using ONLY provided facts: ${JSON.stringify(b)}.\nReturn ONLY valid JSON: { optimized_title (max 80 chars), score_before_100 (number), missing_keywords (array of 8), improved_bullets (array of 5), compliance_warnings (array of strings) }.`;\nreturn [{ json: { req: b, startedAt: Date.now(), geminiBody: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000 } } } }];"
+      },
+      "name": "Build Optimizer Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Audit Listing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Build Optimizer Prompt').first().json;\nconst latency_ms = Date.now() - (prev.startedAt || Date.now());\nconst raw = ($input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet opt; try { opt = JSON.parse(raw); } catch(e) { opt = {}; }\nconst passed = !!(opt.optimized_title && opt.optimized_title.length <= 80);\nreturn [{ json: { req: prev.req, opt, qc_passed: passed, latency_ms } }];"
+      },
+      "name": "Parse Optimization",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-KANBAN-DOMAIN/api/tasks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Optimize ' + ($json.req.platform || 'eBay') + '] ' + $json.req.current_title.slice(0,60), team: 'Digital Media', role: 'Listing', due: new Date(Date.now()+2*86400000).toISOString().slice(0,10), notes: 'Suggested title: ' + ($json.opt.optimized_title || ''), draft: $json.opt }) }}",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "name": "Create Optimization Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/ai-event",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "CHANGE_ME_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'digital-listing-optimizer', department: 'digital', platform: $json.req.platform || 'ebay', ref_id: $json.req.model || $json.req.current_title.slice(0,60), qc_passed: $json.qc_passed, status: $json.qc_passed ? 'drafted' : 'qc_failed', model: 'gemini-3.5-flash-lite', latency_ms: $json.latency_ms, input_tokens: $('Gemini - Audit Listing').first().json.usageMetadata?.promptTokenCount, output_tokens: $('Gemini - Audit Listing').first().json.usageMetadata?.candidatesTokenCount }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Optimize Listing Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Optimizer Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Optimizer Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Audit Listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Audit Listing": {
+      "main": [
+        [
+          {
+            "node": "Parse Optimization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Optimization": {
+      "main": [
+        [
+          {
+            "node": "Create Optimization Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

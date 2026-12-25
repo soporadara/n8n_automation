@@ -1,0 +1,109 @@
+<?php
+
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\N8n\N8nWorkspaceController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => auth()->check()
+    ? redirect()->route('n8n.dashboard')
+    : redirect()->route('login')
+)->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// ── Standalone KIUQ n8n AI Automation Workspace (Digital Media Only) ─────────
+Route::middleware('auth')
+    ->prefix('n8n')
+    ->name('n8n.')
+    ->group(function () {
+        Route::get('/', [N8nWorkspaceController::class, 'dashboard'])
+            ->middleware('ai.permission:digital.stats.view|admin.audit.read|admin.ai.configure')
+            ->name('dashboard');
+
+        Route::get('/reviews', [N8nWorkspaceController::class, 'reviews'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
+            ->name('reviews');
+
+        Route::get('/digital', [N8nWorkspaceController::class, 'digitalHub'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('digital');
+
+        Route::post('/digital/launch', [N8nWorkspaceController::class, 'launchDigitalAutomation'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('digital.launch');
+
+        Route::post('/digital/content-schedule', [N8nWorkspaceController::class, 'saveContentSchedule'])
+            ->middleware('ai.permission:digital.stats.view|digital.content.approve|admin.ai.configure')
+            ->name('digital.content-schedule');
+
+        Route::get('/digital/monitor-status', [N8nWorkspaceController::class, 'digitalMonitorStatus'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('digital.monitor-status');
+
+        Route::get('/monitor', [N8nWorkspaceController::class, 'liveMonitor'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('monitor');
+
+        Route::post('/reviews/{draft}/decide', [N8nWorkspaceController::class, 'decideDraft'])
+            ->middleware('ai.permission:digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
+            ->name('reviews.decide');
+
+        Route::get('/drafts/{draft}/doc', [N8nWorkspaceController::class, 'viewDraftDoc'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
+            ->name('drafts.doc');
+
+        Route::get('/drafts/{draft}/docx', [N8nWorkspaceController::class, 'downloadDraftDocx'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
+            ->name('drafts.docx');
+
+        Route::get('/workflows', [N8nWorkspaceController::class, 'workflows'])
+            ->middleware('ai.permission:admin.ai.configure')
+            ->name('workflows');
+
+        Route::post('/workflows/test', [N8nWorkspaceController::class, 'triggerTest'])
+            ->middleware('ai.permission:admin.ai.configure')
+            ->name('workflows.test');
+
+        Route::get('/access', [N8nWorkspaceController::class, 'access'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access');
+
+        Route::post('/access/grant', [N8nWorkspaceController::class, 'grantRole'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.grant');
+
+        Route::post('/access/revoke', [N8nWorkspaceController::class, 'revokeRole'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.revoke');
+
+        Route::post('/access/staff', [N8nWorkspaceController::class, 'updateStaff'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.staff');
+
+        Route::get('/settings', [N8nWorkspaceController::class, 'settings'])
+            ->middleware('ai.permission:admin.tokens.manage,admin.ai.configure')
+            ->name('settings');
+
+        Route::post('/settings', [N8nWorkspaceController::class, 'updateSettings'])
+            ->middleware('ai.permission:admin.ai.configure')
+            ->name('settings.update');
+
+        Route::post('/settings/tokens', [N8nWorkspaceController::class, 'createToken'])
+            ->middleware('ai.permission:admin.tokens.manage')
+            ->name('tokens.create');
+
+        Route::post('/settings/tokens/{token}/revoke', [N8nWorkspaceController::class, 'revokeToken'])
+            ->middleware('ai.permission:admin.tokens.manage')
+            ->name('tokens.revoke');
+
+        Route::get('/audit-log', [N8nWorkspaceController::class, 'auditLog'])
+            ->middleware('ai.permission:admin.audit.read')
+            ->name('audit-log');
+    });

@@ -1,0 +1,24 @@
+{$N8N_DOMAIN} {
+	# 1) Webhooks: only your own backend servers (CRM / product hub / kanban) may call them.
+	#    The x-webhook-secret header is a second layer of protection.
+	@webhooks path /webhook/*
+	handle @webhooks {
+		@notbackend not remote_ip {$BACKEND_IPS}
+		respond @notbackend 403
+		reverse_proxy n8n:5678
+	}
+
+	# 2) The n8n editor and everything else: only super admin IPs (office / VPN).
+	handle {
+		@notadmin not remote_ip {$ADMIN_IPS}
+		respond @notadmin 403
+		reverse_proxy n8n:5678
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-X-Frame-Options
+		Content-Security-Policy "frame-ancestors 'self' {$DGT_SYSTEM_ORIGIN}"
+	}
+}
