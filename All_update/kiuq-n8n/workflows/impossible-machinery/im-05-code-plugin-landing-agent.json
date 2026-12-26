@@ -1,0 +1,308 @@
+{
+  "name": "ImpossibleMachinery - Code, WordPress Plugin & Landing-Page PR Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "im-code-agent",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Code Agent Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "im-wh-code-agent-0105"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json || {};\nconst expectedSecret = $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET';\nif (item.headers && item.headers['x-webhook-secret'] !== expectedSecret) {\n  throw new Error('Unauthorized: invalid x-webhook-secret');\n}\nconst b = item.body || {};\nif (!b.target_repo?.owner || !b.target_repo?.repo || !b.artifact_type || !b.spec) {\n  throw new Error('target_repo ({owner, repo, base_branch}), artifact_type, and spec are required');\n}\nconst artifactType = String(b.artifact_type);\nif (!['wordpress_plugin', 'custom_code', 'landing_page'].includes(artifactType)) {\n  throw new Error('artifact_type must be wordpress_plugin, custom_code, or landing_page');\n}\nconst today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(new Date()).replace(/-/g, '');\nconst featureSlug = String(b.feature_slug || artifactType).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36);\nconst branchName = `feat/ai-${featureSlug}-${today}`;\nconst idempotencyKey = b.idempotency_key || crypto.createHash('sha256').update(`code:${b.target_repo.owner}/${b.target_repo.repo}:${branchName}:${b.spec}`).digest('hex').slice(0, 32);\nreturn [{\n  json: {\n    startedAt: Date.now(),\n    dry_run: Boolean(b.dry_run),\n    idempotency_key: idempotencyKey,\n    artifact_type: artifactType,\n    target_repo: {\n      owner: b.target_repo.owner,\n      repo: b.target_repo.repo,\n      base_branch: b.target_repo.base_branch || 'main'\n    },\n    branch_name: branchName,\n    spec: b.spec,\n    inspect_paths: Array.isArray(b.inspect_paths) ? b.inspect_paths.slice(0, 6) : ['README.md', 'composer.json', 'package.json']\n  }\n}];"
+      },
+      "name": "Validate Spec & Lock Safety Policy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/' + $json.target_repo.owner + '/' + $json.target_repo.repo + '/git/ref/heads/' + $json.target_repo.base_branch }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "options": { "timeout": 15000 }
+      },
+      "name": "GitHub - Read Base Branch Ref",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/' + $('Validate Spec & Lock Safety Policy').first().json.target_repo.owner + '/' + $('Validate Spec & Lock Safety Policy').first().json.target_repo.repo + '/git/trees/' + $('Validate Spec & Lock Safety Policy').first().json.target_repo.base_branch + '?recursive=1' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "options": { "timeout": 15000 }
+      },
+      "name": "GitHub - Read Existing Repo Tree First",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Spec & Lock Safety Policy').first().json;\nconst baseSha = $('GitHub - Read Base Branch Ref').first().json?.object?.sha || null;\nconst treeRes = $input.first().json || {};\nconst treePaths = Array.isArray(treeRes.tree)\n  ? treeRes.tree.filter(t => t.type === 'blob').map(t => t.path).slice(0, 120)\n  : req.inspect_paths;\n\nconst prompt = `You are a Senior WordPress & Web Engineer for ImpossibleMachinery.\nYou MUST inspect and respect the existing repository layout before proposing files.\n\nEXISTING REPO CONTEXT (${req.target_repo.owner}/${req.target_repo.repo} @ ${req.target_repo.base_branch}):\nFiles in repo: ${JSON.stringify(treePaths)}\n\nTASK:\n- Artifact Type: ${req.artifact_type}\n- Feature Branch: ${req.branch_name}\n- Idempotency Key: ${req.idempotency_key}\n- Specification: ${req.spec}\n\nNON-NEGOTIABLE SECURITY & DEPLOYMENT RULES:\n1. NEVER auto-activate WordPress plugins on production (deployment_safety.auto_activate_plugin MUST be false).\n2. NEVER push directly to main (deployment_safety.direct_push_to_main MUST be false; branch_name MUST start with feat/ai-).\n3. WordPress PHP files MUST start with: if ( ! defined( 'ABSPATH' ) ) { exit; }\n4. Escape ALL output with esc_html(), esc_attr(), esc_url(), wp_kses_post() and sanitize inputs with sanitize_text_field(); include wp_verify_nonce() + current_user_can() for any form/AJAX handler.\n5. ZERO eval(), exec(), shell_exec(), system(), passthru(), unserialize(), or hardcoded secrets.\n6. Include a clear pr_checklist (>=4 items) covering staging test, escaping audit, and manual activation sign-off.\n\nReturn ONLY valid JSON strictly matching schemas/code-plugin-manifest.schema.json.`;\n\nreturn [{\n  json: {\n    req,\n    base_sha: baseSha,\n    read_existing_files: treePaths.slice(0, 20),\n    geminiBody: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 6000 }\n    }\n  }\n}];"
+      },
+      "name": "Build Repo-Aware Code Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ($env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "content-type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": { "timeout": 120000 }
+      },
+      "name": "Gemini - Generate Code/Plugin Manifest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GEMINI_CRED_ID",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Repo-Aware Code Prompt').first().json;\nconst req = ctx.req;\nconst gemRes = $input.first().json || {};\nconst raw = (gemRes.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet manifest;\ntry { manifest = JSON.parse(raw); } catch (e) {\n  return [{ json: { req, manifest: null, qc_passed: false, qc_issues: ['Invalid JSON: ' + e.message], dry_run: req.dry_run } }];\n}\n\nconst issues = [];\nmanifest.idempotency_key = req.idempotency_key;\nmanifest.brand = 'ImpossibleMachinery';\nmanifest.branch_name = req.branch_name;\nmanifest.target_repo = req.target_repo;\nmanifest.deployment_safety = {\n  auto_activate_plugin: false,\n  direct_push_to_main: false,\n  requires_human_pr_approval: true,\n  staging_verification_required: true\n};\n\nif (!/^feat\\/ai-[a-z0-9][a-z0-9-]{2,60}$/.test(manifest.branch_name)) issues.push('branch_name must match ^feat/ai-');\nif (!Array.isArray(manifest.read_existing_files) || manifest.read_existing_files.length === 0) issues.push('read_existing_files must list inspected files');\nif (!Array.isArray(manifest.files) || manifest.files.length === 0) issues.push('files array is empty');\nif (!Array.isArray(manifest.pr_checklist) || manifest.pr_checklist.length < 4) issues.push('pr_checklist requires >=4 items');\n\nconst bannedPatterns = [\n  [/\\b(eval|exec|shell_exec|system|passthru|proc_open|popen|unserialize)\\s*\\(/i, 'Dangerous PHP/OS execution call'],\n  [/activate_plugin\\s*\\(|wp\\s+plugin\\s+activate/i, 'Auto-activating plugin is strictly forbidden'],\n  [/AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|AIzaSy[A-Za-z0-9_-]{20,}/, 'Potential hardcoded secret detected']\n];\n\nfor (const f of (manifest.files || [])) {\n  if (!f.path || f.path.startsWith('/') || f.path.includes('..')) issues.push(`Invalid file path: ${f.path}`);\n  const content = String(f.content || '');\n  for (const [re, msg] of bannedPatterns) {\n    if (re.test(content)) issues.push(`${f.path}: ${msg}`);\n  }\n  if (req.artifact_type === 'wordpress_plugin' && f.language === 'php') {\n    if (!/defined\\s*\\(\\s*['\"]ABSPATH['\"]\\s*\\)/.test(content)) issues.push(`${f.path}: Missing ABSPATH guard`);\n    if (!/(esc_html|esc_attr|esc_url|wp_kses_post|sanitize_text_field)/.test(content)) issues.push(`${f.path}: Missing WP escaping/sanitization helpers`);\n  }\n}\n\nreturn [{\n  json: {\n    req,\n    base_sha: ctx.base_sha,\n    manifest,\n    dry_run: req.dry_run,\n    qc_passed: issues.length === 0,\n    qc_issues: issues,\n    latency_ms: Date.now() - req.startedAt,\n    usage: gemRes.usageMetadata || {}\n  }\n}];"
+      },
+      "name": "Static Security & Escaping Hygiene Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [
+            { "id": "c-qc", "leftValue": "={{ $json.qc_passed }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } },
+            { "id": "c-live", "leftValue": "={{ $json.dry_run }}", "rightValue": false, "operator": { "type": "boolean", "operation": "false", "singleValue": true } },
+            { "id": "c-sha", "leftValue": "={{ Boolean($json.base_sha) }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Security Gate Passed & Not Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1820, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $json.req.target_repo.owner + '/' + $json.req.target_repo.repo + '/git/refs' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ref: 'refs/heads/' + $json.manifest.branch_name, sha: $json.base_sha }) }}",
+        "options": { "timeout": 15000 }
+      },
+      "name": "GitHub - Create feat/ai-* Branch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2080, 180],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const gate = $('Static Security & Escaping Hygiene Gate').first().json;\nreturn gate.manifest.files.map(f => ({\n  json: {\n    owner: gate.req.target_repo.owner,\n    repo: gate.req.target_repo.repo,\n    branch_name: gate.manifest.branch_name,\n    path: f.path,\n    summary: f.summary,\n    content_b64: Buffer.from(String(f.content), 'utf8').toString('base64')\n  }\n}));"
+      },
+      "name": "Expand Manifest Files for Commit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2320, 180]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://api.github.com/repos/' + $json.owner + '/' + $json.repo + '/contents/' + $json.path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: 'feat(ai): ' + $json.summary, content: $json.content_b64, branch: $json.branch_name }) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "GitHub - Commit Generated Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2560, 180],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $('Static Security & Escaping Hygiene Gate').first().json.req.target_repo.owner + '/' + $('Static Security & Escaping Hygiene Gate').first().json.req.target_repo.repo + '/pulls' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $('Static Security & Escaping Hygiene Gate').first().json.manifest.pr_title, head: $('Static Security & Escaping Hygiene Gate').first().json.manifest.branch_name, base: $('Static Security & Escaping Hygiene Gate').first().json.req.target_repo.base_branch, draft: true, body: $('Static Security & Escaping Hygiene Gate').first().json.manifest.pr_body_markdown + '\\n\\n### PR Review Checklist (Do NOT auto-activate on production)\\n' + $('Static Security & Escaping Hygiene Gate').first().json.manifest.pr_checklist.map(c => '- [ ] ' + c).join('\\n') }) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "GitHub - Open Draft PR with Checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2820, 180],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.N8N_BASE_URL || 'http://localhost:5679') + '/webhook/ai-event' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-webhook-secret", "value": "={{ $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET' }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'im-code-plugin-agent', department: 'digital', platform: $('Static Security & Escaping Hygiene Gate').first().json.req.artifact_type, ref_id: $('Static Security & Escaping Hygiene Gate').first().json.req.branch_name, qc_passed: $('Static Security & Escaping Hygiene Gate').first().json.qc_passed, qc_issues: $('Static Security & Escaping Hygiene Gate').first().json.qc_issues, status: $('Static Security & Escaping Hygiene Gate').first().json.qc_passed ? 'drafted' : 'qc_failed', model: $env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash', latency_ms: $('Static Security & Escaping Hygiene Gate').first().json.latency_ms }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2820, 420],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Code Agent Webhook": {
+      "main": [[{ "node": "Validate Spec & Lock Safety Policy", "type": "main", "index": 0 }]]
+    },
+    "Validate Spec & Lock Safety Policy": {
+      "main": [[{ "node": "GitHub - Read Base Branch Ref", "type": "main", "index": 0 }]]
+    },
+    "GitHub - Read Base Branch Ref": {
+      "main": [[{ "node": "GitHub - Read Existing Repo Tree First", "type": "main", "index": 0 }]]
+    },
+    "GitHub - Read Existing Repo Tree First": {
+      "main": [[{ "node": "Build Repo-Aware Code Prompt", "type": "main", "index": 0 }]]
+    },
+    "Build Repo-Aware Code Prompt": {
+      "main": [[{ "node": "Gemini - Generate Code/Plugin Manifest", "type": "main", "index": 0 }]]
+    },
+    "Gemini - Generate Code/Plugin Manifest": {
+      "main": [[{ "node": "Static Security & Escaping Hygiene Gate", "type": "main", "index": 0 }]]
+    },
+    "Static Security & Escaping Hygiene Gate": {
+      "main": [[{ "node": "Security Gate Passed & Not Dry Run?", "type": "main", "index": 0 }]]
+    },
+    "Security Gate Passed & Not Dry Run?": {
+      "main": [
+        [{ "node": "GitHub - Create feat/ai-* Branch", "type": "main", "index": 0 }],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    },
+    "GitHub - Create feat/ai-* Branch": {
+      "main": [[{ "node": "Expand Manifest Files for Commit", "type": "main", "index": 0 }]]
+    },
+    "Expand Manifest Files for Commit": {
+      "main": [[{ "node": "GitHub - Commit Generated Files", "type": "main", "index": 0 }]]
+    },
+    "GitHub - Commit Generated Files": {
+      "main": [
+        [
+          { "node": "GitHub - Open Draft PR with Checklist", "type": "main", "index": 0 },
+          { "node": "Log AI Event", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Phnom_Penh"
+  },
+  "id": "imWf05CodeAgent1"
+}

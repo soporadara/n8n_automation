@@ -1,0 +1,261 @@
+{
+  "name": "ImpossibleMachinery - Sub-Workflow: Google Docs & Drive Blog Writer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "im-gdocs-write",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Docs Writer Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "im-wh-gdocs-write-0102"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json || {};\nconst expectedSecret = $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET';\nif (item.headers && item.headers['x-webhook-secret'] !== expectedSecret) {\n  throw new Error('Unauthorized: invalid x-webhook-secret');\n}\nconst b = item.body || {};\nif (!b.blog || !b.idempotency_key) throw new Error('blog and idempotency_key are required');\nconst blog = b.blog;\nconst batch = blog.google_doc_batch || { mode: 'single_doc', doc_title: blog.seo_title, tab_title: blog.slug, drive_folder_path: 'Blogs' };\nconst imageAppendix = (blog.images || []).map((img, i) => (\n  `IMAGE ${i + 1} [${img.slot}] (${img.placeholder_token})\\n` +\n  `SKU Ref: ${img.product_sku_ref} | Ratio: ${img.aspect_ratio} | File: ${img.filename_slug}\\n` +\n  `Alt Text: ${img.alt_text}\\n` +\n  `Caption: ${img.caption}\\n` +\n  `Prompt: ${img.prompt}\\n`\n)).join('\\n---\\n\\n');\n\nconst docPlainText = [\n  blog.seo_title,\n  `SKU: ${blog.product_sku} | Category: ${blog.equipment_category} | Slug: ${blog.slug} | Idempotency: ${b.idempotency_key}`,\n  `Meta Description: ${blog.meta_description}`,\n  '',\n  blog.article_markdown,\n  '',\n  '========================================',\n  '3 PRODUCT-ATTACHED IMAGE PROMPTS',\n  '========================================',\n  imageAppendix\n].join('\\n');\n\nreturn [{\n  json: {\n    idempotency_key: b.idempotency_key,\n    dry_run: Boolean(b.dry_run),\n    root_folder_id: $env.IM_DRIVE_BLOGS_FOLDER_ID || 'REPLACE_WITH_DRIVE_BLOGS_FOLDER_ID',\n    mode: batch.mode || 'single_doc',\n    batch_document_id: batch.batch_document_id || $env.IM_BATCH_GOOGLE_DOC_ID || null,\n    doc_title: batch.doc_title || blog.seo_title,\n    tab_title: batch.tab_title || `${blog.product_sku} - ${blog.slug.slice(0, 40)}`,\n    drive_folder_path: batch.drive_folder_path || 'Blogs',\n    slug: blog.slug,\n    product_sku: blog.product_sku,\n    doc_plain_text: docPlainText\n  }\n}];"
+      },
+      "name": "Prepare Doc Payload & Image Appendix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(\"appProperties has { key='idempotencyKey' and value='\" + $json.idempotency_key + \"' } and trashed=false\") + '&fields=files(id,name,webViewLink,parents)' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Check Existing Doc by Idempotency Key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_GDRIVE_CRED_ID",
+          "name": "Google Drive OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-dup",
+              "leftValue": "={{ Array.isArray($json.files) && $json.files.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Already Archived in Drive?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const existing = $input.first().json.files[0];\nconst prep = $('Prepare Doc Payload & Image Appendix').first().json;\nreturn [{\n  json: {\n    ok: true,\n    deduplicated: true,\n    idempotency_key: prep.idempotency_key,\n    document_id: existing.id,\n    google_doc_url: existing.webViewLink || `https://docs.google.com/document/d/${existing.id}/edit`,\n    drive_folder_url: `https://drive.google.com/drive/folders/${prep.root_folder_id}`\n  }\n}];"
+      },
+      "name": "Return Existing Doc (Idempotent)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-tab",
+              "leftValue": "={{ $('Prepare Doc Payload & Image Appendix').first().json.mode === 'multi_tab_batch' && Boolean($('Prepare Doc Payload & Image Appendix').first().json.batch_document_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Multi-Tab Batch Doc?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1040, 380]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://docs.googleapis.com/v1/documents/' + $('Prepare Doc Payload & Image Appendix').first().json.batch_document_id + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [{ addDocumentTab: { tabProperties: { title: $('Prepare Doc Payload & Image Appendix').first().json.tab_title } } }] }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Add Tab to Batch Google Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 280],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "REPLACE_GDOCS_CRED_ID",
+          "name": "Google Docs OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://docs.googleapis.com/v1/documents/' + $('Prepare Doc Payload & Image Appendix').first().json.batch_document_id + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [{ insertText: { location: { index: 1, tabId: $json.replies?.[0]?.addDocumentTab?.tabProperties?.tabId }, text: $('Prepare Doc Payload & Image Appendix').first().json.doc_plain_text } }] }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Write Blog + Prompts into New Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1580, 280],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "REPLACE_GDOCS_CRED_ID",
+          "name": "Google Docs OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $('Prepare Doc Payload & Image Appendix').first().json.doc_title, mimeType: 'application/vnd.google-apps.document', parents: [$('Prepare Doc Payload & Image Appendix').first().json.root_folder_id], appProperties: { idempotencyKey: $('Prepare Doc Payload & Image Appendix').first().json.idempotency_key, slug: $('Prepare Doc Payload & Image Appendix').first().json.slug, productSku: $('Prepare Doc Payload & Image Appendix').first().json.product_sku } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Create Google Doc in Drive Archive Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 480],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_GDRIVE_CRED_ID",
+          "name": "Google Drive OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://docs.googleapis.com/v1/documents/' + $json.id + ':batchUpdate' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: [{ insertText: { location: { index: 1 }, text: $('Prepare Doc Payload & Image Appendix').first().json.doc_plain_text } }] }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Write Blog + Prompts into Single Doc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1580, 480],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "REPLACE_GDOCS_CRED_ID",
+          "name": "Google Docs OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Prepare Doc Payload & Image Appendix').first().json;\nconst res = $input.first().json || {};\nconst docId = res.documentId || prep.batch_document_id;\nreturn [{\n  json: {\n    ok: true,\n    deduplicated: false,\n    mode: prep.mode,\n    idempotency_key: prep.idempotency_key,\n    document_id: docId,\n    tab_title: prep.tab_title,\n    google_doc_url: `https://docs.google.com/document/d/${docId}/edit`,\n    drive_folder_url: `https://drive.google.com/drive/folders/${prep.root_folder_id}`\n  }\n}];"
+      },
+      "name": "Format Archive Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1840, 380]
+    }
+  ],
+  "connections": {
+    "Docs Writer Webhook": {
+      "main": [[{ "node": "Prepare Doc Payload & Image Appendix", "type": "main", "index": 0 }]]
+    },
+    "Prepare Doc Payload & Image Appendix": {
+      "main": [[{ "node": "Check Existing Doc by Idempotency Key", "type": "main", "index": 0 }]]
+    },
+    "Check Existing Doc by Idempotency Key": {
+      "main": [[{ "node": "Already Archived in Drive?", "type": "main", "index": 0 }]]
+    },
+    "Already Archived in Drive?": {
+      "main": [
+        [{ "node": "Return Existing Doc (Idempotent)", "type": "main", "index": 0 }],
+        [{ "node": "Multi-Tab Batch Doc?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Multi-Tab Batch Doc?": {
+      "main": [
+        [{ "node": "Add Tab to Batch Google Doc", "type": "main", "index": 0 }],
+        [{ "node": "Create Google Doc in Drive Archive Folder", "type": "main", "index": 0 }]
+      ]
+    },
+    "Add Tab to Batch Google Doc": {
+      "main": [[{ "node": "Write Blog + Prompts into New Tab", "type": "main", "index": 0 }]]
+    },
+    "Write Blog + Prompts into New Tab": {
+      "main": [[{ "node": "Format Archive Response", "type": "main", "index": 0 }]]
+    },
+    "Create Google Doc in Drive Archive Folder": {
+      "main": [[{ "node": "Write Blog + Prompts into Single Doc", "type": "main", "index": 0 }]]
+    },
+    "Write Blog + Prompts into Single Doc": {
+      "main": [[{ "node": "Format Archive Response", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Phnom_Penh"
+  },
+  "id": "imWf02GDocsWrite"
+}

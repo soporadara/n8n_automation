@@ -1,0 +1,286 @@
+{
+  "name": "ImpossibleMachinery - Social Hub (7 Channels · 19:00 Asia/Phnom_Penh)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "im-social-hub",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Social Hub Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 200],
+      "webhookId": "im-wh-social-hub-0103"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 19 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Daily 19:00 Asia/Phnom_Penh",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json || {};\nconst expectedSecret = $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET';\nif (item.headers && item.headers['x-webhook-secret'] !== expectedSecret) {\n  throw new Error('Unauthorized: invalid x-webhook-secret');\n}\nconst b = item.body || {};\nconst todayICT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(new Date());\nconst scheduledAtIso = `${b.publish_date || todayICT}T19:00:00+07:00`;\nconst slug = b.source_blog_slug || 'contractor-stone-crusher-guide';\nconst sku = b.product_sku || 'IM-SC400';\nconst idempotencyKey = b.idempotency_key || crypto.createHash('sha256').update(`ImpossibleMachinery:social:${slug}:${scheduledAtIso}`).digest('hex').slice(0, 32);\n\n// Only channels explicitly enabled with configured API/scheduler credentials may auto-post.\n// Uncovered channels ALWAYS route to Telegram/Slack Ready-to-Post pack (zero browser macros / OS login).\nconst enabledCsv = String(b.enabled_channels ?? $env.IM_SOCIAL_ENABLED_CHANNELS ?? '').toLowerCase();\nconst enabledSet = enabledCsv.split(',').map(s => s.trim()).filter(Boolean);\n\nconst channelProfiles = {\n  facebook:  $env.IM_SOCIAL_URL_FACEBOOK  || 'https://facebook.com/ImpossibleMachinery',\n  instagram: $env.IM_SOCIAL_URL_INSTAGRAM || 'https://instagram.com/ImpossibleMachinery',\n  x:         $env.IM_SOCIAL_URL_X         || 'https://x.com/ImpossibleMachinery',\n  pinterest: $env.IM_SOCIAL_URL_PINTEREST || 'https://pinterest.com/ImpossibleMachinery',\n  youtube:   $env.IM_SOCIAL_URL_YOUTUBE   || 'https://youtube.com/@ImpossibleMachinery',\n  tiktok:    $env.IM_SOCIAL_URL_TIKTOK    || 'https://tiktok.com/@ImpossibleMachinery',\n  tumblr:    $env.IM_SOCIAL_URL_TUMBLR    || 'https://impossiblemachinery.tumblr.com'\n};\n\nconst driveFolderUrl = b.drive_folder_url || `https://drive.google.com/drive/folders/${$env.IM_DRIVE_SOCIAL_FOLDER_ID || 'REPLACE_WITH_DRIVE_SOCIAL_FOLDER_ID'}`;\nconst googleDocUrl = b.google_doc_url || 'https://docs.google.com/document/d/REPLACE_WITH_DOC_ID/edit';\n\nconst prompt = `You are the Social Media Distribution Engine for ImpossibleMachinery.\nCreate a modular 7-channel social fan-out strictly matching schemas/social-fanout.schema.json.\n\nRULES:\n- Brand: ImpossibleMachinery | Timezone: Asia/Phnom_Penh | Scheduled time: ${scheduledAtIso} (7:00 PM Cambodia).\n- Tone: Practical, safety-aware, contractor-focused (no hype).\n- Cover ALL 7 channels exactly once: facebook, instagram, x, pinterest, youtube, tiktok, tumblr.\n- Use channel_profile_url from: ${JSON.stringify(channelProfiles)}.\n- Source blog slug: ${slug} | Product SKU: ${sku} | Topic/Summary: ${b.topic || b.summary || 'Contractor buying checklist and jobsite safety guide for heavy machinery'}.\n- CTA URL: ${b.cta_url || 'https://impossiblemachinery.com/blog/' + slug}\n- Drive Asset Folder URL: ${driveFolderUrl}\n- Google Doc URL: ${googleDocUrl}\n- Return ONLY valid JSON with: idempotency_key, brand, timezone, scheduled_local_time ('19:00'), scheduled_at_iso, product_sku, source_blog_slug, drive_folder_url, google_doc_url, dry_run, automation_policy ({allow_browser_macro:false, allow_os_login_automation:false, require_configured_api_for_autopost:true}), channels (exact array of 7).`;\n\nreturn [{\n  json: {\n    startedAt: Date.now(),\n    dry_run: Boolean(b.dry_run),\n    idempotency_key: idempotencyKey,\n    scheduled_at_iso: scheduledAtIso,\n    product_sku: sku,\n    source_blog_slug: slug,\n    drive_folder_url: driveFolderUrl,\n    google_doc_url: googleDocUrl,\n    enabled_channels: enabledSet,\n    channel_profiles: channelProfiles,\n    geminiBody: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4000 }\n    }\n  }\n}];"
+      },
+      "name": "Configure 7-Channel Routing & Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [280, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ($env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Gemini - Draft 7-Channel Fan-Out",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GEMINI_CRED_ID",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure 7-Channel Routing & Prompt').first().json;\nconst gemRes = $input.first().json || {};\nconst latency_ms = Date.now() - cfg.startedAt;\nconst raw = (gemRes.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet fanout = JSON.parse(raw);\n\nconst requiredChannels = ['facebook', 'instagram', 'x', 'pinterest', 'youtube', 'tiktok', 'tumblr'];\nconst adapterMap = {\n  facebook: 'meta_graph',\n  instagram: 'meta_graph',\n  x: 'x_api_v2',\n  pinterest: 'pinterest_v5',\n  youtube: 'youtube_data_v3',\n  tiktok: 'tiktok_content_api',\n  tumblr: 'tumblr_oauth'\n};\nconst useScheduler = Boolean($env.IM_SOCIAL_SCHEDULER_API_URL);\n\nfanout.idempotency_key = cfg.idempotency_key;\nfanout.brand = 'ImpossibleMachinery';\nfanout.timezone = 'Asia/Phnom_Penh';\nfanout.scheduled_local_time = '19:00';\nfanout.scheduled_at_iso = cfg.scheduled_at_iso;\nfanout.dry_run = cfg.dry_run;\nfanout.automation_policy = {\n  allow_browser_macro: false,\n  allow_os_login_automation: false,\n  require_configured_api_for_autopost: true\n};\n\nconst byChan = {};\nfor (const c of (fanout.channels || [])) {\n  const key = String(c.channel || '').toLowerCase();\n  if (requiredChannels.includes(key)) byChan[key] = c;\n}\n\nconst normalized = requiredChannels.map(ch => {\n  const c = byChan[ch] || {\n    channel: ch,\n    format: 'photo_post',\n    hook: `Contractor checklist for ${cfg.product_sku}`,\n    caption: `Practical field checklist for ${cfg.product_sku}. Full guide: ${cfg.google_doc_url}`,\n    hashtags: ['#ImpossibleMachinery', '#HeavyEquipment', '#Contractors'],\n    cta_url: `https://impossiblemachinery.com/blog/${cfg.source_blog_slug}`,\n    media_prompt: `Clean product hero shot of ${cfg.product_sku}`\n  };\n  const isApiReady = cfg.enabled_channels.includes(ch) && !cfg.dry_run;\n  return {\n    ...c,\n    channel: ch,\n    channel_profile_url: cfg.channel_profiles[ch],\n    drive_asset_url: cfg.drive_folder_url,\n    delivery_mode: isApiReady ? (useScheduler ? 'scheduler_api' : 'api_autopost') : 'ready_to_post_pack',\n    api_adapter: isApiReady ? (useScheduler ? 'buffer_metricool' : adapterMap[ch]) : null,\n    fallback_targets: isApiReady ? [] : ['telegram', 'slack']\n  };\n});\n\nconst apiReadyItems = normalized.filter(c => c.delivery_mode !== 'ready_to_post_pack');\nconst packItems = normalized.filter(c => c.delivery_mode === 'ready_to_post_pack');\n\nconst packText = [\n  `ImpossibleMachinery Ready-to-Post Social Pack (${cfg.scheduled_at_iso} · Asia/Phnom_Penh)`,\n  `SKU: ${cfg.product_sku} | Blog: ${cfg.source_blog_slug} | Dry Run: ${cfg.dry_run}`,\n  `Drive Assets: ${cfg.drive_folder_url}`,\n  `Google Doc: ${cfg.google_doc_url}`,\n  `API Auto-Scheduled (${apiReadyItems.length}): ${apiReadyItems.map(i => i.channel).join(', ') || 'None'}`,\n  `Manual Ready-to-Post (${packItems.length}): ${packItems.map(i => i.channel).join(', ') || 'None'}`,\n  '',\n  ...packItems.map(p => [\n    `=== ${p.channel.toUpperCase()} (${p.format}) ===`,\n    `Profile: ${p.channel_profile_url}`,\n    `Hook: ${p.hook}`,\n    `Caption: ${p.caption}`,\n    `Hashtags: ${(p.hashtags || []).join(' ')}`,\n    `CTA: ${p.cta_url}`,\n    `Drive Folder: ${p.drive_asset_url}`,\n    `Media Prompt: ${p.media_prompt}`\n  ].join('\\n'))\n].join('\\n\\n');\n\nreturn [{\n  json: {\n    fanout: { ...fanout, channels: normalized },\n    api_ready_channels: apiReadyItems,\n    ready_to_post_channels: packItems,\n    ready_to_post_message: packText,\n    has_api_channels: apiReadyItems.length > 0 && !cfg.dry_run,\n    has_pack_channels: packItems.length > 0 && !cfg.dry_run,\n    dry_run: cfg.dry_run,\n    latency_ms,\n    usage: gemRes.usageMetadata || {}\n  }\n}];"
+      },
+      "name": "Enforce Policy & Split API vs Ready-to-Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-api",
+              "leftValue": "={{ $json.has_api_channels }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Has API-Enabled Channels?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1060, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.IM_SOCIAL_SCHEDULER_API_URL || 'https://api.scheduler-placeholder.example/v1/posts/schedule' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-idempotency-key",
+              "value": "={{ $json.fanout.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ scheduled_at: $json.fanout.scheduled_at_iso, timezone: 'Asia/Phnom_Penh', channels: $json.api_ready_channels }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Schedule Configured API Channels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 120],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_SOCIAL_SCHEDULER_CRED_ID",
+          "name": "Social Scheduler / Channel API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-pack",
+              "leftValue": "={{ $json.has_pack_channels }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Send Ready-to-Post Pack?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1060, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + ($env.TELEGRAM_BOT_TOKEN || 'REPLACE_TELEGRAM_BOT_TOKEN') + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.IM_TELEGRAM_SOCIAL_CHAT_ID || 'REPLACE_WITH_TELEGRAM_CHAT_ID', text: $json.ready_to_post_message.slice(0, 4000), disable_web_page_preview: true }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Telegram - Ready-to-Post Pack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 340],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.IM_SLACK_SOCIAL_WEBHOOK_URL || 'https://hooks.slack.com/services/REPLACE/WITH/WEBHOOK' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.ready_to_post_message }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Slack - Ready-to-Post Pack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 500],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.N8N_BASE_URL || 'http://localhost:5679') + '/webhook/ai-event' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'im-social-hub-1900', department: 'digital', platform: 'social_7ch', ref_id: $('Enforce Policy & Split API vs Ready-to-Post').first().json.fanout.source_blog_slug, qc_passed: true, status: 'drafted', model: $env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash', latency_ms: $('Enforce Policy & Split API vs Ready-to-Post').first().json.latency_ms, input_tokens: $('Enforce Policy & Split API vs Ready-to-Post').first().json.usage?.promptTokenCount || 0, output_tokens: $('Enforce Policy & Split API vs Ready-to-Post').first().json.usage?.candidatesTokenCount || 0 }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1640, 300],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Social Hub Webhook": {
+      "main": [[{ "node": "Configure 7-Channel Routing & Prompt", "type": "main", "index": 0 }]]
+    },
+    "Daily 19:00 Asia/Phnom_Penh": {
+      "main": [[{ "node": "Configure 7-Channel Routing & Prompt", "type": "main", "index": 0 }]]
+    },
+    "Configure 7-Channel Routing & Prompt": {
+      "main": [[{ "node": "Gemini - Draft 7-Channel Fan-Out", "type": "main", "index": 0 }]]
+    },
+    "Gemini - Draft 7-Channel Fan-Out": {
+      "main": [[{ "node": "Enforce Policy & Split API vs Ready-to-Post", "type": "main", "index": 0 }]]
+    },
+    "Enforce Policy & Split API vs Ready-to-Post": {
+      "main": [
+        [
+          { "node": "Has API-Enabled Channels?", "type": "main", "index": 0 },
+          { "node": "Send Ready-to-Post Pack?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Has API-Enabled Channels?": {
+      "main": [
+        [{ "node": "Schedule Configured API Channels", "type": "main", "index": 0 }],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    },
+    "Schedule Configured API Channels": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    },
+    "Send Ready-to-Post Pack?": {
+      "main": [
+        [
+          { "node": "Telegram - Ready-to-Post Pack", "type": "main", "index": 0 },
+          { "node": "Slack - Ready-to-Post Pack", "type": "main", "index": 0 }
+        ],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    },
+    "Telegram - Ready-to-Post Pack": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    },
+    "Slack - Ready-to-Post Pack": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Phnom_Penh"
+  },
+  "id": "imWf03SocialHub1"
+}

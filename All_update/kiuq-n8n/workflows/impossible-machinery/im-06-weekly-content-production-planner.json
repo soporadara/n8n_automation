@@ -1,0 +1,246 @@
+{
+  "name": "ImpossibleMachinery - Weekly Content & Production Planner (19:00 Sun ICT)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "im-weekly-planner",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Weekly Planner Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 200],
+      "webhookId": "im-wh-wk-plan-0106"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 19 * * 0"
+            }
+          ]
+        }
+      },
+      "name": "Every Sunday 19:00 Asia/Phnom_Penh",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json || {};\nconst expectedSecret = $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET';\nif (item.headers && item.headers['x-webhook-secret'] !== expectedSecret) {\n  throw new Error('Unauthorized: invalid x-webhook-secret');\n}\nconst b = item.body || {};\nconst todayICT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(new Date());\nconst weekStart = b.week_start || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Phnom_Penh' }).format(new Date(Date.now() + 86400000));\nconst idempotencyKey = b.idempotency_key || crypto.createHash('sha256').update(`ImpossibleMachinery:planner:${weekStart}`).digest('hex').slice(0, 32);\nreturn [{\n  json: {\n    startedAt: Date.now(),\n    dry_run: Boolean(b.dry_run),\n    idempotency_key: idempotencyKey,\n    today_ict: todayICT,\n    week_start: weekStart,\n    blogs_folder_id: $env.IM_DRIVE_BLOGS_FOLDER_ID || 'REPLACE_WITH_DRIVE_BLOGS_FOLDER_ID',\n    catalog_override: Array.isArray(b.products) ? b.products : null\n  }\n}];"
+      },
+      "name": "Init Week Window & Idempotency",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(\"'\" + $json.blogs_folder_id + \"' in parents and trashed=false\") + '&orderBy=modifiedTime desc&pageSize=40&fields=files(id,name,modifiedTime,appProperties)' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": { "timeout": 15000 }
+      },
+      "name": "Fetch Recent Blog Docs from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 200],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_GDRIVE_CRED_ID",
+          "name": "Google Drive OAuth2 (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.IM_WP_PRIMARY_URL || 'https://REPLACE_WP_SITE.example') + '/wp-json/wp/v2/posts?per_page=30&status=publish,draft,future&_fields=slug,title,date' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": { "timeout": 15000 }
+      },
+      "name": "Fetch Recent Slugs from WordPress",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 420],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_WP_APP_CRED_ID",
+          "name": "WordPress Application Password (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const init = $('Init Week Window & Idempotency').first().json;\nconst driveFiles = $('Fetch Recent Blog Docs from Drive').first().json?.files || [];\nconst wpPosts = Array.isArray($('Fetch Recent Slugs from WordPress').first().json) ? $('Fetch Recent Slugs from WordPress').first().json : [];\n\nconst recentSlugs = Array.from(new Set([\n  ...driveFiles.map(f => f.appProperties?.slug || f.name).filter(Boolean),\n  ...wpPosts.map(p => p.slug).filter(Boolean)\n]));\n\nconst productCatalog = init.catalog_override || [\n  { sku: 'IM-SC400', name: 'Portable Jaw Stone Crusher 400mm', category: 'Stone Crusher' },\n  { sku: 'TY-100', name: 'TY-100 1.8-Ton Mini Excavator', category: 'Mini Excavator' },\n  { sku: 'IM-SS850', name: 'Compact Track Skid Steer Loader', category: 'Skid Steer' },\n  { sku: 'IM-WL920', name: 'Articulated Compact Wheel Loader', category: 'Wheel Loader' },\n  { sku: 'IM-FL30', name: '3-Ton Rough Terrain Forklift', category: 'Forklift' }\n];\n\nconst prompt = `You are the Editorial & Production Planner for ImpossibleMachinery.\nPlan the upcoming week starting ${init.week_start} (all publish slots at 19:00 Asia/Phnom_Penh, UTC+7).\n\nDO NOT REPEAT ANY RECENT SLUGS OR DOCS:\n${JSON.stringify(recentSlugs.slice(0, 50))}\n\nIMPOSSIBLEMACHINERY PRODUCT CATALOG:\n${JSON.stringify(productCatalog)}\n\nPRODUCE A PRACTICAL, CONTRACTOR-FOCUSED WEEKLY PLAN:\n- 5 to 7 blog topics focused strictly on our machinery products (sizing, hydraulic attachments, jobsite safety, transport/maintenance, real buying checklists — zero hype).\n- Every planned item MUST include:\n  - publish_date (YYYY-MM-DD), scheduled_at_iso (YYYY-MM-DDT19:00:00+07:00)\n  - product_sku, equipment_category, proposed_title (<=65 chars), proposed_slug (must NOT collide with recent slugs)\n  - contractor_angle (concrete field problem solved)\n  - image_shot_list (exact 3 slots: 1. hero/studio SKU ref, 2. jobsite in-use with PPE, 3. close-up detail/attachment/discharge)\n  - video_shot_list (4 concise 15-30s vertical video shots for Reels/Shorts/TikTok)\n\nReturn ONLY valid JSON: { idempotency_key, brand: 'ImpossibleMachinery', timezone: 'Asia/Phnom_Penh', week_start, recent_slugs_checked_count, items: [ ... ] }.`;\n\nreturn [{\n  json: {\n    init,\n    recent_slugs: recentSlugs,\n    product_catalog: productCatalog,\n    geminiBody: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4500 }\n    }\n  }\n}];"
+      },
+      "name": "Merge Catalog & Recent Slugs -> Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [840, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ($env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "content-type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": { "timeout": 120000 }
+      },
+      "name": "Gemini - Propose Weekly Topics & Shot Lists",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GEMINI_CRED_ID",
+          "name": "Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Merge Catalog & Recent Slugs -> Build Prompt').first().json;\nconst gemRes = $input.first().json || {};\nconst raw = (gemRes.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();\nlet plan = JSON.parse(raw);\nconst recentSet = new Set(ctx.recent_slugs.map(s => String(s).toLowerCase()));\nconst collisions = (plan.items || []).filter(i => recentSet.has(String(i.proposed_slug || '').toLowerCase())).map(i => i.proposed_slug);\nplan.idempotency_key = ctx.init.idempotency_key;\nplan.brand = 'ImpossibleMachinery';\nplan.timezone = 'Asia/Phnom_Penh';\nplan.week_start = ctx.init.week_start;\n\nconst summary = [\n  `ImpossibleMachinery Weekly Content & Production Plan (Week of ${ctx.init.week_start} · 19:00 ICT)`,\n  `Checked ${ctx.recent_slugs.length} recent Docs/slugs | Collisions: ${collisions.length}`,\n  '',\n  ...(plan.items || []).map((it, idx) => `${idx+1}. [${it.publish_date} 19:00 ICT] (${it.product_sku}) ${it.proposed_title}\\n   Slug: ${it.proposed_slug}\\n   Angle: ${it.contractor_angle}\\n   3-Photo Shots: ${(it.image_shot_list || []).join(' | ')}`)\n].join('\\n');\n\nreturn [{\n  json: {\n    plan,\n    collisions,\n    qc_passed: Array.isArray(plan.items) && plan.items.length >= 5 && collisions.length === 0,\n    dry_run: ctx.init.dry_run,\n    summary_text: summary,\n    latency_ms: Date.now() - ctx.init.startedAt,\n    usage: gemRes.usageMetadata || {}\n  }\n}];"
+      },
+      "name": "Verify Deduplication & Format Weekly Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1360, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [
+            { "id": "p-live", "leftValue": "={{ $json.dry_run }}", "rightValue": false, "operator": { "type": "boolean", "operation": "false", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Not Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1620, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.IM_API_BASE_URL || 'http://127.0.0.1:8095') + '/api/tasks' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: '[Weekly Content Plan] Week of ' + $json.plan.week_start, team: 'Digital Media', role: 'Content', due: $json.plan.week_start, notes: $json.summary_text.slice(0, 9000), draft: $json.plan }) }}",
+        "options": {}
+      },
+      "name": "Create Weekly Planning Task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1880, 180],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_LARAVEL_TOKEN_CRED_ID",
+          "name": "ImpossibleMachinery API Bearer Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + ($env.TELEGRAM_BOT_TOKEN || 'REPLACE_TELEGRAM_BOT_TOKEN') + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.IM_TELEGRAM_SOCIAL_CHAT_ID || 'REPLACE_WITH_TELEGRAM_CHAT_ID', text: $json.summary_text.slice(0, 4000), disable_web_page_preview: true }) }}",
+        "options": { "timeout": 15000 }
+      },
+      "name": "Notify Production Team (Telegram)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1880, 320],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.N8N_BASE_URL || 'http://localhost:5679') + '/webhook/ai-event' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-webhook-secret", "value": "={{ $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET' }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'im-weekly-planner', department: 'digital', platform: 'planner', ref_id: $('Verify Deduplication & Format Weekly Plan').first().json.plan.week_start, qc_passed: $('Verify Deduplication & Format Weekly Plan').first().json.qc_passed, status: $('Verify Deduplication & Format Weekly Plan').first().json.qc_passed ? 'drafted' : 'qc_failed', model: $env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash', latency_ms: $('Verify Deduplication & Format Weekly Plan').first().json.latency_ms }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2140, 300],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Weekly Planner Webhook": {
+      "main": [[{ "node": "Init Week Window & Idempotency", "type": "main", "index": 0 }]]
+    },
+    "Every Sunday 19:00 Asia/Phnom_Penh": {
+      "main": [[{ "node": "Init Week Window & Idempotency", "type": "main", "index": 0 }]]
+    },
+    "Init Week Window & Idempotency": {
+      "main": [
+        [
+          { "node": "Fetch Recent Blog Docs from Drive", "type": "main", "index": 0 },
+          { "node": "Fetch Recent Slugs from WordPress", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Fetch Recent Blog Docs from Drive": {
+      "main": [[{ "node": "Merge Catalog & Recent Slugs -> Build Prompt", "type": "main", "index": 0 }]]
+    },
+    "Fetch Recent Slugs from WordPress": {
+      "main": [[{ "node": "Merge Catalog & Recent Slugs -> Build Prompt", "type": "main", "index": 0 }]]
+    },
+    "Merge Catalog & Recent Slugs -> Build Prompt": {
+      "main": [[{ "node": "Gemini - Propose Weekly Topics & Shot Lists", "type": "main", "index": 0 }]]
+    },
+    "Gemini - Propose Weekly Topics & Shot Lists": {
+      "main": [[{ "node": "Verify Deduplication & Format Weekly Plan", "type": "main", "index": 0 }]]
+    },
+    "Verify Deduplication & Format Weekly Plan": {
+      "main": [[{ "node": "Not Dry Run?", "type": "main", "index": 0 }]]
+    },
+    "Not Dry Run?": {
+      "main": [
+        [
+          { "node": "Create Weekly Planning Task", "type": "main", "index": 0 },
+          { "node": "Notify Production Team (Telegram)", "type": "main", "index": 0 },
+          { "node": "Log AI Event", "type": "main", "index": 0 }
+        ],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Phnom_Penh"
+  },
+  "id": "imWf06WkPlanner1"
+}

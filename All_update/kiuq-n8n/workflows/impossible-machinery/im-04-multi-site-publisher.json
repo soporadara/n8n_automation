@@ -1,0 +1,315 @@
+{
+  "name": "ImpossibleMachinery - Multi-Site Publisher (WordPress Draft-First + Git/Custom)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "im-publish-site",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Multi-Site Publish Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "im-wh-multi-pub-0104"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json || {};\nconst expectedSecret = $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET';\nif (item.headers && item.headers['x-webhook-secret'] !== expectedSecret) {\n  throw new Error('Unauthorized: invalid x-webhook-secret');\n}\nconst b = item.body || {};\nif (!b.blog || !b.site || !b.site.adapter) {\n  throw new Error('blog and site.adapter (wordpress | git_pr | custom_webhook) are required');\n}\nconst adapter = String(b.site.adapter).toLowerCase();\nif (!['wordpress', 'git_pr', 'custom_webhook'].includes(adapter)) {\n  throw new Error('Unsupported adapter: ' + adapter);\n}\n\n// SAFETY RULE: WordPress always creates a DRAFT first; optional 'future' schedule only when explicitly enabled + timestamped.\nconst allowSchedule = Boolean(b.allow_schedule) && Boolean(b.scheduled_gmt);\nconst wpStatus = allowSchedule ? 'future' : 'draft';\nconst slug = b.blog.slug || 'untitled-post';\nconst idempotencyKey = b.idempotency_key || b.blog.idempotency_key || crypto.createHash('sha256').update(`pub:${adapter}:${b.site.domain || b.site.wp_base_url || 'site'}:${slug}`).digest('hex').slice(0, 32);\n\nconst mediaItems = (b.media_assets || b.blog.images || []).slice(0, 3).map((m, idx) => ({\n  slot: m.slot || ['hero_studio', 'jobsite_in_use', 'detail_attachment_discharge'][idx],\n  placeholder_token: m.placeholder_token || ['[[IMAGE_1_HERO_STUDIO]]', '[[IMAGE_2_JOBSITE_IN_USE]]', '[[IMAGE_3_DETAIL_ATTACHMENT]]'][idx],\n  source_url: m.source_url || null,\n  filename: m.filename_slug || `${slug}-${idx + 1}.jpg`,\n  alt_text: m.alt_text || b.blog.seo_title,\n  caption: m.caption || ''\n}));\n\nreturn [{\n  json: {\n    startedAt: Date.now(),\n    dry_run: Boolean(b.dry_run),\n    idempotency_key: idempotencyKey,\n    adapter,\n    site: b.site,\n    blog: b.blog,\n    wp_status: wpStatus,\n    scheduled_gmt: allowSchedule ? b.scheduled_gmt : null,\n    media_items: mediaItems\n  }\n}];"
+      },
+      "name": "Validate Publish Request & Draft-First Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "wordpress",
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "conditions": [{ "id": "r-wp", "leftValue": "={{ $json.adapter }}", "rightValue": "wordpress", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "git_pr",
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "conditions": [{ "id": "r-git", "leftValue": "={{ $json.adapter }}", "rightValue": "git_pr", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "custom_webhook",
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "conditions": [{ "id": "r-wh", "leftValue": "={{ $json.adapter }}", "rightValue": "custom_webhook", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Route by Site Adapter",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($json.site.wp_base_url || 'https://REPLACE_WP_SITE.example') + '/wp-json/wp/v2/posts?slug=' + encodeURIComponent($json.blog.slug) + '&status=draft,future,publish' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": { "timeout": 15000 }
+      },
+      "name": "WP - Check Duplicate Slug",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 120],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_WP_APP_CRED_ID",
+          "name": "WordPress Application Password (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Publish Request & Draft-First Guard').first().json;\nconst existing = Array.isArray($input.first().json) ? $input.first().json : [];\nif (existing.length > 0) {\n  return [{ json: { skip_write: true, reason: 'duplicate_slug', existing_post_id: existing[0].id, existing_link: existing[0].link, idempotency_key: req.idempotency_key } }];\n}\n\n// Prepare inline image figures (uses uploaded WP media URLs when provided, or keeps clean placeholder notes for draft review)\nlet html = String(req.blog.article_html || '');\nconst uploadedIds = [];\nfor (const img of req.media_items) {\n  if (img.wp_media_id) uploadedIds.push(img.wp_media_id);\n  const figure = img.source_url\n    ? `<figure class=\"wp-block-image\"><img src=\"${img.source_url}\" alt=\"${String(img.alt_text || '').replace(/\"/g, '&quot;')}\" loading=\"lazy\" /><figcaption>${img.caption || ''}</figcaption></figure>`\n    : `<!-- PENDING MEDIA UPLOAD: ${img.placeholder_token} (${img.filename}) -->`;\n  html = html.split(img.placeholder_token).join(figure);\n}\n\nconst wpPayload = {\n  title: req.blog.seo_title,\n  slug: req.blog.slug,\n  excerpt: req.blog.meta_description,\n  content: html,\n  status: req.wp_status,\n  ...(req.scheduled_gmt ? { date_gmt: req.scheduled_gmt } : {}),\n  ...(uploadedIds[0] ? { featured_media: uploadedIds[0] } : {}),\n  meta: { _im_idempotency_key: req.idempotency_key, _im_product_sku: req.blog.product_sku }\n};\n\nreturn [{ json: { skip_write: req.dry_run, dry_run: req.dry_run, idempotency_key: req.idempotency_key, wp_base_url: req.site.wp_base_url || 'https://REPLACE_WP_SITE.example', wp_payload: wpPayload, media_items: req.media_items } }];"
+      },
+      "name": "WP - Build Draft Payload & Media Map",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1060, 120]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [{ "id": "wp-write", "leftValue": "={{ $json.skip_write }}", "rightValue": false, "operator": { "type": "boolean", "operation": "false", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "WP - Proceed to Create Draft?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1320, 120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.wp_base_url + '/wp-json/wp/v2/posts' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.wp_payload) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "WP - Create Draft / Scheduled Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1580, 60],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_WP_APP_CRED_ID",
+          "name": "WordPress Application Password (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Publish Request & Draft-First Guard').first().json;\nconst frontmatter = [\n  '---',\n  `title: \"${String(req.blog.seo_title || '').replace(/\"/g, '\\\\\"')}\"`,\n  `description: \"${String(req.blog.meta_description || '').replace(/\"/g, '\\\\\"')}\"`,\n  `slug: \"${req.blog.slug}\"`,\n  `sku: \"${req.blog.product_sku}\"`,\n  `status: \"draft\"`,\n  `idempotency_key: \"${req.idempotency_key}\"`,\n  `timezone: \"Asia/Phnom_Penh\"`,\n  '---',\n  ''\n].join('\\n');\nconst mdContent = frontmatter + (req.blog.article_markdown || '');\nconst branchName = `content/ai-${req.blog.slug.slice(0, 48)}`;\nreturn [{\n  json: {\n    dry_run: req.dry_run,\n    idempotency_key: req.idempotency_key,\n    owner: req.site.github_owner || 'REPLACE_GH_OWNER',\n    repo: req.site.github_repo || 'REPLACE_GH_SITE_REPO',\n    base_branch: req.site.base_branch || 'main',\n    branch_name: branchName,\n    file_path: (req.site.content_dir || 'content/blog') + '/' + req.blog.slug + '.md',\n    content_b64: Buffer.from(mdContent, 'utf8').toString('base64'),\n    pr_title: `[Draft Blog] ${req.blog.seo_title}`,\n    pr_body: `Automated draft post via ImpossibleMachinery Multi-Site Publisher.\\n- Idempotency Key: \\`${req.idempotency_key}\\`\\n- Product SKU: \\`${req.blog.product_sku}\\`\\n- Status: **draft** (human review required before merge)`\n  }\n}];"
+      },
+      "name": "Git - Prepare Markdown Post & PR Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [{ "id": "git-live", "leftValue": "={{ $json.dry_run }}", "rightValue": false, "operator": { "type": "boolean", "operation": "false", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Git - Not Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1060, 320]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://api.github.com/repos/' + $json.owner + '/' + $json.repo + '/contents/' + $json.file_path }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: 'content: add draft blog ' + $json.file_path, content: $json.content_b64, branch: $json.branch_name }) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "Git - Commit Draft Markdown to Feature Branch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $('Git - Prepare Markdown Post & PR Payload').first().json.owner + '/' + $('Git - Prepare Markdown Post & PR Payload').first().json.repo + '/pulls' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $('Git - Prepare Markdown Post & PR Payload').first().json.pr_title, head: $('Git - Prepare Markdown Post & PR Payload').first().json.branch_name, base: $('Git - Prepare Markdown Post & PR Payload').first().json.base_branch, body: $('Git - Prepare Markdown Post & PR Payload').first().json.pr_body, draft: true }) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "Git - Open Draft Pull Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1580, 300],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_GITHUB_CRED_ID",
+          "name": "GitHub Fine-Grained PAT (ImpossibleMachinery)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.site.webhook_url || 'https://REPLACE_CUSTOM_SITE.example/api/blog-draft' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-idempotency-key", "value": "={{ $json.idempotency_key }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ dry_run: $json.dry_run, status: 'draft', idempotency_key: $json.idempotency_key, blog: $json.blog, media_items: $json.media_items }) }}",
+        "options": { "timeout": 20000 }
+      },
+      "name": "Custom Site - Dispatch Draft Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 520],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_CUSTOM_SITE_CRED_ID",
+          "name": "Custom Site Webhook Secret Header"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.N8N_BASE_URL || 'http://localhost:5679') + '/webhook/ai-event' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-webhook-secret", "value": "={{ $env.N8N_WEBHOOK_SECRET || 'REPLACE_WITH_WEBHOOK_SECRET' }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'im-multi-site-publisher', department: 'digital', platform: $('Validate Publish Request & Draft-First Guard').first().json.adapter, ref_id: $('Validate Publish Request & Draft-First Guard').first().json.blog.slug, qc_passed: true, status: 'drafted', model: 'publisher-adapter', latency_ms: Date.now() - $('Validate Publish Request & Draft-First Guard').first().json.startedAt }) }}",
+        "options": {}
+      },
+      "name": "Log AI Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1860, 300],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Multi-Site Publish Webhook": {
+      "main": [[{ "node": "Validate Publish Request & Draft-First Guard", "type": "main", "index": 0 }]]
+    },
+    "Validate Publish Request & Draft-First Guard": {
+      "main": [[{ "node": "Route by Site Adapter", "type": "main", "index": 0 }]]
+    },
+    "Route by Site Adapter": {
+      "main": [
+        [{ "node": "WP - Check Duplicate Slug", "type": "main", "index": 0 }],
+        [{ "node": "Git - Prepare Markdown Post & PR Payload", "type": "main", "index": 0 }],
+        [{ "node": "Custom Site - Dispatch Draft Webhook", "type": "main", "index": 0 }]
+      ]
+    },
+    "WP - Check Duplicate Slug": {
+      "main": [[{ "node": "WP - Build Draft Payload & Media Map", "type": "main", "index": 0 }]]
+    },
+    "WP - Build Draft Payload & Media Map": {
+      "main": [[{ "node": "WP - Proceed to Create Draft?", "type": "main", "index": 0 }]]
+    },
+    "WP - Proceed to Create Draft?": {
+      "main": [
+        [{ "node": "WP - Create Draft / Scheduled Post", "type": "main", "index": 0 }],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    },
+    "WP - Create Draft / Scheduled Post": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    },
+    "Git - Prepare Markdown Post & PR Payload": {
+      "main": [[{ "node": "Git - Not Dry Run?", "type": "main", "index": 0 }]]
+    },
+    "Git - Not Dry Run?": {
+      "main": [
+        [{ "node": "Git - Commit Draft Markdown to Feature Branch", "type": "main", "index": 0 }],
+        [{ "node": "Log AI Event", "type": "main", "index": 0 }]
+      ]
+    },
+    "Git - Commit Draft Markdown to Feature Branch": {
+      "main": [[{ "node": "Git - Open Draft Pull Request", "type": "main", "index": 0 }]]
+    },
+    "Git - Open Draft Pull Request": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    },
+    "Custom Site - Dispatch Draft Webhook": {
+      "main": [[{ "node": "Log AI Event", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Phnom_Penh"
+  },
+  "id": "imWf04MultiPub01"
+}

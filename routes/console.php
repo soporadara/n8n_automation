@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-// Daily 07:30 AM Cambodia (Asia/Phnom_Penh): Auto-create 1 high-quality e-commerce website per day via Antigravity agy CLI
+// Daily 19:00 Cambodia (Asia/Phnom_Penh, UTC+7): Auto-create 1 high-quality e-commerce website per day via Antigravity agy CLI
 Schedule::call(function () {
     if (! \App\Models\Ai\AiSetting::isAutomationEnabled()) {
         return;
@@ -15,16 +15,16 @@ Schedule::call(function () {
         'workflow'   => 'digital-website-auto-builder',
         'department' => 'digital',
         'platform'   => 'website',
-        'ref_id'     => 'daily-0730-' . $today,
+        'ref_id'     => 'daily-1900-' . $today,
         'status'     => 'running',
         'model'      => 'antigravity-agy-cli',
         'created_at' => now(),
     ]);
-    \App\Jobs\BuildWebsiteWithAgyJob::dispatch([], 'scheduler-0730', $event->id);
+    \App\Jobs\BuildWebsiteWithAgyJob::dispatch([], 'scheduler-1900', $event->id);
 })
-    ->dailyAt('07:30')
+    ->dailyAt('19:00')
     ->timezone('Asia/Phnom_Penh')
-    ->name('kiuq-daily-website-factory-0730')
+    ->name('kiuq-daily-website-factory-1900')
     ->withoutOverlapping();
 
 // Custom Day & Time Content Production Scheduler (Mon-Sun + User-Chosen Time, Asia/Phnom_Penh)
@@ -37,7 +37,7 @@ Schedule::call(function () {
     }
     $now = now('Asia/Phnom_Penh');
     $days = json_decode((string) (\App\Models\Ai\AiSetting::getValue('content_schedule_days') ?: '["Mon","Wed","Fri"]'), true) ?: ['Mon'];
-    $targetTime = \App\Models\Ai\AiSetting::getValue('content_schedule_time', '08:00') ?: '08:00';
+    $targetTime = \App\Models\Ai\AiSetting::getValue('content_schedule_time', '19:00') ?: '19:00';
     $todayKey = $now->toDateString();
 
     if (! in_array($now->format('D'), $days, true)) {
