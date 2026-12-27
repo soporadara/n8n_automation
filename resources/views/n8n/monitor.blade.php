@@ -19,34 +19,146 @@
         0% { background-position: -240px 0; }
         100% { background-position: 240px 0; }
     }
-    @keyframes im-water-flow {
-        from { stroke-dashoffset: 48; }
-        to { stroke-dashoffset: 0; }
+    @keyframes im-water-ltr {
+        from { background-position: 0% 50%; }
+        to { background-position: 200% 50%; }
     }
-    @keyframes im-water-fast {
-        from { stroke-dashoffset: 48; }
-        to { stroke-dashoffset: 0; }
+    @keyframes im-water-rtl {
+        from { background-position: 200% 50%; }
+        to { background-position: 0% 50%; }
+    }
+    @keyframes im-water-ttb {
+        from { background-position: 50% 0%; }
+        to { background-position: 50% 200%; }
+    }
+    @keyframes im-drop-ltr {
+        0% { left: -10px; opacity: 0; }
+        15% { opacity: 1; }
+        85% { opacity: 1; }
+        100% { left: calc(100% + 4px); opacity: 0; }
+    }
+    @keyframes im-drop-rtl {
+        0% { left: calc(100% + 4px); opacity: 0; }
+        15% { opacity: 1; }
+        85% { opacity: 1; }
+        100% { left: -10px; opacity: 0; }
+    }
+    @keyframes im-drop-ttb {
+        0% { top: -8px; opacity: 0; }
+        15% { opacity: 1; }
+        85% { opacity: 1; }
+        100% { top: calc(100% + 4px); opacity: 0; }
     }
     @keyframes im-node-pulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45), 0 14px 34px -8px rgba(56, 189, 248, 0.35); }
-        50% { box-shadow: 0 0 0 9px rgba(56, 189, 248, 0), 0 18px 40px -6px rgba(245, 158, 11, 0.55); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.5), 0 18px 42px -10px rgba(56, 189, 248, 0.45); }
+        50% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0), 0 22px 48px -8px rgba(245, 158, 11, 0.55); }
     }
     .im-radar-green { animation: im-radar 1.8s infinite; }
-    .im-radar-amber { animation: im-radar-amber 1.4s infinite; }
-    .im-node-active { animation: im-node-pulse 1.5s ease-in-out infinite; }
+    .im-radar-amber { animation: im-radar-amber 1.35s infinite; }
+    .im-node-active { animation: im-node-pulse 1.6s ease-in-out infinite; }
     .im-bar-shimmer {
         background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%);
         background-size: 240px 100%;
         animation: im-shimmer 1.25s linear infinite;
     }
-    /* Liquid Water-Flow Cable Animations */
-    .im-water-stream {
-        stroke-dasharray: 14 10;
-        animation: im-water-flow 1.15s linear infinite;
+
+    /* Sleek Glass Liquid Rope / Pipe Connectors (Box-to-Box, Zero Arrows!) */
+    .im-rope-h {
+        position: relative;
+        height: 12px;
+        width: 100%;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(15,23,42,0.95), rgba(30,41,59,0.9));
+        border: 1px solid rgba(148,163,184,0.22);
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.7);
+        overflow: hidden;
     }
-    .im-water-surge {
-        stroke-dasharray: 16 8;
-        animation: im-water-fast 0.65s linear infinite;
+    .im-rope-v {
+        position: relative;
+        width: 12px;
+        height: 52px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(15,23,42,0.95), rgba(30,41,59,0.9));
+        border: 1px solid rgba(148,163,184,0.22);
+        box-shadow: inset 2px 0 5px rgba(0,0,0,0.7);
+        overflow: hidden;
+    }
+    .im-liquid-h {
+        position: absolute;
+        inset: 2px 0;
+        border-radius: 999px;
+        background-size: 200% 100%;
+    }
+    .im-liquid-v {
+        position: absolute;
+        inset: 0 2px;
+        border-radius: 999px;
+        background-size: 100% 200%;
+    }
+    .im-liquid-done-h {
+        background-image: linear-gradient(90deg, #0891b2 0%, #22d3ee 28%, #34d399 55%, #06b6d4 80%, #0891b2 100%);
+        box-shadow: 0 0 12px rgba(34,211,238,0.65);
+    }
+    .im-liquid-active-h {
+        background-image: linear-gradient(90deg, #0284c7 0%, #38bdf8 25%, #fde047 52%, #f59e0b 76%, #0284c7 100%);
+        box-shadow: 0 0 14px rgba(251,191,36,0.75);
+    }
+    .im-liquid-failed-h {
+        background: linear-gradient(90deg, #e11d48, #fb7185);
+    }
+    .im-liquid-done-v {
+        background-image: linear-gradient(180deg, #0891b2 0%, #22d3ee 28%, #34d399 55%, #06b6d4 80%, #0891b2 100%);
+        box-shadow: 0 0 12px rgba(34,211,238,0.65);
+    }
+    .im-liquid-active-v {
+        background-image: linear-gradient(180deg, #0284c7 0%, #38bdf8 25%, #fde047 52%, #f59e0b 76%, #0284c7 100%);
+        box-shadow: 0 0 14px rgba(251,191,36,0.75);
+    }
+    .im-flow-ltr { animation: im-water-ltr 1.45s linear infinite; }
+    .im-flow-ltr-fast { animation: im-water-ltr 0.72s linear infinite; }
+    .im-flow-rtl { animation: im-water-rtl 1.45s linear infinite; }
+    .im-flow-rtl-fast { animation: im-water-rtl 0.72s linear infinite; }
+    .im-flow-ttb { animation: im-water-ttb 1.35s linear infinite; }
+    .im-flow-ttb-fast { animation: im-water-ttb 0.68s linear infinite; }
+
+    .im-bead-h {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 14px;
+        height: 6px;
+        border-radius: 999px;
+        background: radial-gradient(circle, #ffffff 15%, #a5f3fc 65%, transparent 100%);
+        box-shadow: 0 0 10px #67e8f9;
+        pointer-events: none;
+    }
+    .im-bead-v {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 6px;
+        height: 14px;
+        border-radius: 999px;
+        background: radial-gradient(circle, #ffffff 15%, #a5f3fc 65%, transparent 100%);
+        box-shadow: 0 0 10px #67e8f9;
+        pointer-events: none;
+    }
+    .im-bead-ltr { animation: im-drop-ltr 1.35s linear infinite; }
+    .im-bead-ltr-fast { animation: im-drop-ltr 0.68s linear infinite; }
+    .im-bead-rtl { animation: im-drop-rtl 1.35s linear infinite; }
+    .im-bead-rtl-fast { animation: im-drop-rtl 0.68s linear infinite; }
+    .im-bead-ttb { animation: im-drop-ttb 1.15s linear infinite; }
+    .im-bead-ttb-fast { animation: im-drop-ttb 0.6s linear infinite; }
+
+    /* Cable Socket Ports on Box Edges */
+    .im-socket {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        border: 2.5px solid #060a14;
+        z-index: 5;
+        transition: background 250ms ease, box-shadow 250ms ease;
     }
     .im-canvas-bg {
         background-color: #060a14;
@@ -289,9 +401,42 @@
             const nodes = this.activeBlueprint().nodes;
             const rows = [];
             for (let i = 0; i < nodes.length; i += 3) {
-                rows.push({ startIndex: i, items: nodes.slice(i, i + 3) });
+                const rIdx = rows.length;
+                const reversed = (rIdx % 2 === 1);
+                const slice = nodes.slice(i, i + 3).map((node, offset) => ({
+                    node,
+                    idx: i + offset,
+                }));
+                if (reversed) slice.reverse();
+                rows.push({
+                    rIdx,
+                    startIndex: i,
+                    endIndex: i + slice.length - 1,
+                    reversed,
+                    cells: slice,
+                });
             }
             return rows;
+        },
+
+        hEdgeState(row, cIdx) {
+            // Horizontal rope between visual column cIdx and cIdx + 1
+            const leftIdx = row.cells[cIdx].idx;
+            const rightIdx = row.cells[cIdx + 1].idx;
+            const fromIdx = Math.min(leftIdx, rightIdx);
+            const toIdx = Math.max(leftIdx, rightIdx);
+            return this.edgeState(fromIdx, toIdx);
+        },
+
+        vEdgeState(row) {
+            return this.edgeState(row.endIndex, row.endIndex + 1);
+        },
+
+        socketColor(state) {
+            if (state === 'done') return 'background:#22d3ee;box-shadow:0 0 10px rgba(34,211,238,0.85);';
+            if (state === 'active') return 'background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,0.95);';
+            if (state === 'failed') return 'background:#f43f5e;box-shadow:0 0 10px rgba(244,63,94,0.85);';
+            return 'background:#334155;';
         },
 
         overallPercent() {
@@ -613,148 +758,181 @@
                 </div>
             </div>
 
-            <!-- LONG MULTI-ROW LIQUID WATER-FLOW PIPELINE CANVAS -->
-            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-8 py-6 space-y-2">
-                <!-- Shared SVG Water Gradients -->
-                <svg class="w-0 h-0 absolute" aria-hidden="true">
-                    <defs>
-                        <linearGradient id="imWaterDone" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#06b6d4"/>
-                            <stop offset="50%" stop-color="#34d399"/>
-                            <stop offset="100%" stop-color="#22d3ee"/>
-                        </linearGradient>
-                        <linearGradient id="imWaterActive" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#38bdf8"/>
-                            <stop offset="50%" stop-color="#f59e0b"/>
-                            <stop offset="100%" stop-color="#fde047"/>
-                        </linearGradient>
-                    </defs>
-                </svg>
+            <!-- SERPENTINE BOX-TO-BOX LIQUID WATER-FLOW PIPELINE CANVAS -->
+            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-8 py-6">
+                <div class="max-w-[1440px] mx-auto">
+                    <template x-for="(row, rIdx) in nodeRows()" :key="activeBlueprintKey() + '-row-' + rIdx">
+                        <div>
+                            <!-- Row of 3 Sleek Boxes Connected by Glowing Liquid Ropes (Serpentine S-Flow!) -->
+                            <div class="grid items-center gap-0" style="grid-template-columns: 1fr 78px 1fr 78px 1fr;">
+                                <template x-for="(cell, cIdx) in row.cells" :key="activeBlueprintKey() + '-n-' + cell.idx">
+                                    <div class="contents" x-data="{ get idx() { return cell.idx; }, get node() { return cell.node; } }">
+                                        <!-- Sleek Glass Workflow Box -->
+                                        <div @click="selectedNodeIdx = (selectedNodeIdx === idx ? null : idx)"
+                                             :class="[nodeState(idx) === 'active' ? 'im-node-active scale-[1.02] z-10' : '', selectedNodeIdx === idx ? 'ring-2 ring-cyan-400/90' : '']"
+                                             :style="nodeState(idx) === 'done'
+                                                ? 'background:linear-gradient(160deg,rgba(8,145,178,0.18) 0%,rgba(16,185,129,0.12) 45%,rgba(15,23,42,0.94) 100%);border:1.5px solid rgba(34,211,238,0.58);box-shadow:0 12px 30px -12px rgba(6,182,212,0.28);'
+                                                : (nodeState(idx) === 'active'
+                                                    ? 'background:linear-gradient(155deg,rgba(56,189,248,0.26) 0%,rgba(245,158,11,0.22) 52%,rgba(15,23,42,0.97) 100%);border:2px solid #38bdf8;'
+                                                    : (nodeState(idx) === 'failed'
+                                                        ? 'background:linear-gradient(155deg,rgba(244,63,94,0.24),rgba(15,23,42,0.96));border:1.5px solid #f43f5e;'
+                                                        : 'background:linear-gradient(160deg,rgba(30,41,59,0.55),rgba(15,23,42,0.82));border:1px solid rgba(148,163,184,0.2);opacity:0.72;'))"
+                                             class="relative rounded-2xl p-4 sm:p-5 transition-all duration-300 cursor-pointer hover:-translate-y-0.5 backdrop-blur-md">
 
-                <template x-for="(row, rIdx) in nodeRows()" :key="activeBlueprintKey() + '-row-' + rIdx">
-                    <div>
-                        <!-- Row of 3 Nodes + Long Liquid Conduit Cables Between Them -->
-                        <div class="grid items-center gap-0" style="grid-template-columns: 1fr 84px 1fr 84px 1fr;">
-                            <template x-for="(node, cIdx) in row.items" :key="activeBlueprintKey() + '-n-' + (row.startIndex + cIdx)">
-                                <div class="contents" x-data="{ get idx() { return row.startIndex + cIdx; } }">
-                                    <!-- Step Box -->
-                                    <div @click="selectedNodeIdx = (selectedNodeIdx === idx ? null : idx)"
-                                         :class="[nodeState(idx) === 'active' ? 'im-node-active' : '', selectedNodeIdx === idx ? 'ring-2 ring-cyan-400' : '']"
-                                         :style="nodeState(idx) === 'done'
-                                            ? 'background:linear-gradient(155deg,rgba(6,182,212,0.16),rgba(16,185,129,0.12),rgba(15,23,42,0.94));border:1.5px solid rgba(52,211,153,0.7);'
-                                            : (nodeState(idx) === 'active'
-                                                ? 'background:linear-gradient(155deg,rgba(56,189,248,0.22),rgba(245,158,11,0.2),rgba(15,23,42,0.96));border:1.5px solid #38bdf8;'
-                                                : (nodeState(idx) === 'failed'
-                                                    ? 'background:linear-gradient(155deg,rgba(244,63,94,0.24),rgba(15,23,42,0.95));border:1.5px solid #f43f5e;'
-                                                    : 'background:rgba(15,23,42,0.78);border:1.5px solid rgba(148,163,184,0.22);opacity:0.75;'))"
-                                         class="relative rounded-2xl p-4 transition-all duration-300 cursor-pointer hover:-translate-y-0.5">
-
-                                        <!-- Cable Nozzle Ports -->
-                                        <span x-show="cIdx > 0"
-                                              :style="nodeState(idx) === 'done' ? 'background:#22d3ee;' : (nodeState(idx) === 'active' ? 'background:#fbbf24;' : 'background:#475569;')"
-                                              style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:999px;border:2.5px solid #060a14;"></span>
-                                        <span x-show="cIdx < row.items.length - 1"
-                                              :style="nodeState(idx) === 'done' ? 'background:#22d3ee;' : (nodeState(idx) === 'active' ? 'background:#fbbf24;' : 'background:#475569;')"
-                                              style="position:absolute;right:-7px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:999px;border:2.5px solid #060a14;"></span>
-
-                                        <div class="flex items-center justify-between gap-2 mb-2">
-                                            <div class="flex items-center gap-2">
-                                                <span class="text-lg leading-none" x-text="node.icon"></span>
-                                                <span class="font-mono text-[10.5px] font-bold text-slate-400" x-text="'STEP ' + node.code"></span>
+                                            <!-- Floating "HERE NOW" Live Beacon on the Active Box -->
+                                            <div x-show="nodeState(idx) === 'active'"
+                                                 class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase inline-flex items-center gap-1.5 whitespace-nowrap shadow-lg"
+                                                 style="background:linear-gradient(90deg,#0284c7,#f59e0b);color:#ffffff;box-shadow:0 4px 14px rgba(56,189,248,0.55);">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                                                <span>Working Here Now</span>
                                             </div>
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="font-mono text-[11px] font-black"
-                                                      :style="nodeState(idx) === 'done' ? 'color:#67e8f9;' : (nodeState(idx) === 'active' ? 'color:#fcd34d;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                                      x-text="nodePercent(idx) + '%'"></span>
-                                                <span x-show="nodeState(idx) === 'done'" style="background:#10b981;color:#052e16;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✓</span>
-                                                <span x-show="nodeState(idx) === 'active'" class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:rgba(56,189,248,0.25);color:#7dd3fc;">
-                                                    <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                                                </span>
-                                                <span x-show="nodeState(idx) === 'failed'" style="background:#f43f5e;color:#fff;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✕</span>
+
+                                            <!-- Rope Socket Ports (Left / Right / Top / Bottom) -->
+                                            <span x-show="cIdx > 0" class="im-socket"
+                                                  :style="socketColor(hEdgeState(row, cIdx - 1)) + 'left:-8px;top:50%;transform:translateY(-50%);'"></span>
+                                            <span x-show="cIdx < row.cells.length - 1" class="im-socket"
+                                                  :style="socketColor(hEdgeState(row, cIdx)) + 'right:-8px;top:50%;transform:translateY(-50%);'"></span>
+                                            <span x-show="rIdx > 0 && ((row.reversed && cIdx === 2) || (!row.reversed && cIdx === 0))" class="im-socket"
+                                                  :style="socketColor(edgeState(idx - 1, idx)) + 'top:-8px;left:50%;transform:translateX(-50%);'"></span>
+                                            <span x-show="rIdx < nodeRows().length - 1 && ((!row.reversed && cIdx === 2) || (row.reversed && cIdx === 0))" class="im-socket"
+                                                  :style="socketColor(vEdgeState(row)) + 'bottom:-8px;left:50%;transform:translateX(-50%);'"></span>
+
+                                            <!-- Top Row: Icon Badge + Step Number + Status Pill -->
+                                            <div class="flex items-start justify-between gap-2 mb-3">
+                                                <div class="flex items-center gap-2.5 min-w-0">
+                                                    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0"
+                                                         :style="nodeState(idx) === 'active'
+                                                            ? 'background:rgba(56,189,248,0.22);border:1px solid rgba(125,211,252,0.55);'
+                                                            : (nodeState(idx) === 'done'
+                                                                ? 'background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.4);'
+                                                                : 'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);')"
+                                                         x-text="node.icon"></div>
+                                                    <div class="min-w-0">
+                                                        <div class="font-mono text-[10px] font-extrabold tracking-widest uppercase"
+                                                             :style="nodeState(idx) === 'active' ? 'color:#7dd3fc;' : (nodeState(idx) === 'done' ? 'color:#5eead4;' : 'color:#64748b;')"
+                                                             x-text="'STEP ' + node.code"></div>
+                                                        <div class="text-sm font-extrabold text-white leading-tight truncate" x-text="node.title"></div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-1.5 shrink-0">
+                                                    <span x-show="nodeState(idx) === 'done'"
+                                                          style="background:rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(52,211,153,0.4);"
+                                                          class="px-2 py-0.5 rounded-full text-[10px] font-black">✓ 100%</span>
+                                                    <span x-show="nodeState(idx) === 'active'"
+                                                          style="background:rgba(245,158,11,0.22);color:#fde047;border:1px solid rgba(251,191,36,0.5);"
+                                                          class="px-2 py-0.5 rounded-full text-[10px] font-black font-mono inline-flex items-center gap-1">
+                                                        <svg class="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                                                        <span x-text="nodePercent(idx) + '%'"></span>
+                                                    </span>
+                                                    <span x-show="nodeState(idx) === 'failed'"
+                                                          style="background:rgba(244,63,94,0.22);color:#fda4af;border:1px solid rgba(244,63,94,0.5);"
+                                                          class="px-2 py-0.5 rounded-full text-[10px] font-black">✕ QC</span>
+                                                    <span x-show="nodeState(idx) === 'pending'"
+                                                          style="background:rgba(148,163,184,0.1);color:#64748b;border:1px solid rgba(148,163,184,0.18);"
+                                                          class="px-2 py-0.5 rounded-full text-[10px] font-bold">WAIT</span>
+                                                </div>
                                             </div>
+
+                                            <!-- Subtitle -->
+                                            <div class="text-[11.5px] text-slate-300/90 leading-snug" x-text="node.sub"></div>
+
+                                            <!-- Liquid Progress Gauge inside Box -->
+                                            <div class="mt-3 pt-2.5 border-t border-white/10">
+                                                <div class="h-1.5 rounded-full overflow-hidden mb-1.5" style="background:rgba(255,255,255,0.08);">
+                                                    <div class="h-full rounded-full transition-all duration-500"
+                                                         :class="(nodeState(idx) === 'active' && waterFlowOn) ? 'im-bar-shimmer' : ''"
+                                                         :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? 'linear-gradient(90deg,#06b6d4,#10b981)' : (nodeState(idx) === 'failed' ? '#f43f5e' : 'linear-gradient(90deg,#38bdf8,#f59e0b)'))"></div>
+                                                </div>
+                                                <div class="flex items-center justify-between text-[10px] font-bold">
+                                                    <span :style="nodeState(idx) === 'done' ? 'color:#5eead4;' : (nodeState(idx) === 'active' ? 'color:#fde047;' : (nodeState(idx) === 'failed' ? 'color:#fda4af;' : 'color:#64748b;'))"
+                                                          x-text="nodeState(idx) === 'done' ? 'Flow Passed' : (nodeState(idx) === 'active' ? '● Active Box · Processing...' : (nodeState(idx) === 'failed' ? 'Stopped at QC' : 'Waiting for flow'))"></span>
+                                                    <span class="font-mono text-slate-400" x-show="nodeState(idx) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Expandable Step Detail on Click -->
+                                            <div x-show="selectedNodeIdx === idx" x-cloak class="mt-2.5 pt-2 border-t border-cyan-400/25 text-[11px] text-cyan-100/90 leading-relaxed" x-text="node.detail"></div>
                                         </div>
 
-                                        <div class="text-sm font-extrabold text-white leading-snug" x-text="node.title"></div>
-                                        <div class="text-[11.5px] text-slate-300 mt-0.5 leading-snug" x-text="node.sub"></div>
-
-                                        <div class="mt-2.5 pt-2 border-t border-white/10">
-                                            <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.1);">
-                                                <div class="h-full rounded-full transition-all duration-500"
-                                                     :class="(nodeState(idx) === 'active' && waterFlowOn) ? 'im-bar-shimmer' : ''"
-                                                     :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? 'linear-gradient(90deg,#06b6d4,#10b981)' : (nodeState(idx) === 'failed' ? '#f43f5e' : 'linear-gradient(90deg,#38bdf8,#f59e0b)'))"></div>
-                                            </div>
-                                            <div class="flex items-center justify-between text-[10px] font-bold">
-                                                <span :style="nodeState(idx) === 'done' ? 'color:#34d399;' : (nodeState(idx) === 'active' ? 'color:#7dd3fc;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                                      x-text="nodeState(idx) === 'done' ? 'Completed' : (nodeState(idx) === 'active' ? 'Water Flowing · Working...' : (nodeState(idx) === 'failed' ? 'QC Flagged' : 'Waiting'))"></span>
-                                                <span class="font-mono text-slate-400" x-show="nodeState(idx) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
+                                        <!-- HORIZONTAL LIQUID ROPE / PIPE CONNECTOR (Box-to-Box, Zero Arrows!) -->
+                                        <div x-show="cIdx < row.cells.length - 1" class="flex items-center px-0">
+                                            <div class="im-rope-h">
+                                                <!-- Flowing Liquid Stream inside the Rope -->
+                                                <div x-show="hEdgeState(row, cIdx) !== 'pending'"
+                                                     class="im-liquid-h"
+                                                     :class="[
+                                                        hEdgeState(row, cIdx) === 'failed' ? 'im-liquid-failed-h' : (hEdgeState(row, cIdx) === 'active' ? 'im-liquid-active-h' : 'im-liquid-done-h'),
+                                                        waterFlowOn && hEdgeState(row, cIdx) !== 'failed'
+                                                            ? (row.reversed
+                                                                ? (hEdgeState(row, cIdx) === 'active' ? 'im-flow-rtl-fast' : 'im-flow-rtl')
+                                                                : (hEdgeState(row, cIdx) === 'active' ? 'im-flow-ltr-fast' : 'im-flow-ltr'))
+                                                            : ''
+                                                     ]"></div>
+                                                <!-- Luminous Gliding Water Droplets Flowing Directionally -->
+                                                <template x-if="waterFlowOn && (hEdgeState(row, cIdx) === 'done' || hEdgeState(row, cIdx) === 'active')">
+                                                    <div>
+                                                        <span class="im-bead-h"
+                                                              :class="row.reversed ? (hEdgeState(row, cIdx) === 'active' ? 'im-bead-rtl-fast' : 'im-bead-rtl') : (hEdgeState(row, cIdx) === 'active' ? 'im-bead-ltr-fast' : 'im-bead-ltr')"></span>
+                                                        <span class="im-bead-h" style="animation-delay:0.45s;"
+                                                              :class="row.reversed ? (hEdgeState(row, cIdx) === 'active' ? 'im-bead-rtl-fast' : 'im-bead-rtl') : (hEdgeState(row, cIdx) === 'active' ? 'im-bead-ltr-fast' : 'im-bead-ltr')"></span>
+                                                    </div>
+                                                </template>
                                             </div>
                                         </div>
                                     </div>
+                                </template>
+                            </div>
 
-                                    <!-- HORIZONTAL LIQUID WATER-FLOW PIPE CABLE (Box to Box!) -->
-                                    <div x-show="cIdx < row.items.length - 1" class="flex items-center">
-                                        <svg class="w-full h-12 overflow-visible" viewBox="0 0 100 44" preserveAspectRatio="none">
-                                            <!-- Outer Glass Cable Conduit -->
-                                            <path d="M 0 22 L 100 22" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10" stroke-linecap="round"/>
-                                            <path d="M 0 22 L 100 22" fill="none" stroke="#0b1326" stroke-width="6.5" stroke-linecap="round"/>
-                                            <!-- Inner Flowing Water Stream -->
-                                            <path x-show="edgeState(idx, idx + 1) !== 'pending'"
-                                                  d="M 0 22 L 100 22" fill="none"
-                                                  :stroke="edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : (edgeState(idx, idx + 1) === 'active' ? 'url(#imWaterActive)' : 'url(#imWaterDone)')"
-                                                  stroke-width="4.5" stroke-linecap="round"
-                                                  :class="waterFlowOn ? (edgeState(idx, idx + 1) === 'active' ? 'im-water-surge' : 'im-water-stream') : ''"/>
-                                            <!-- 3 Staggered Gliding Water Droplets Inside the Cable -->
-                                            <template x-if="waterFlowOn && (edgeState(idx, idx + 1) === 'done' || edgeState(idx, idx + 1) === 'active')">
-                                                <g>
-                                                    <circle r="3.6" :fill="edgeState(idx, idx + 1) === 'active' ? '#fde047' : '#a5f3fc'" filter="drop-shadow(0 0 5px #22d3ee)">
-                                                        <animateMotion :dur="edgeState(idx, idx + 1) === 'active' ? '0.75s' : '1.45s'" repeatCount="indefinite" path="M 0 22 L 96 22" />
-                                                    </circle>
-                                                    <circle r="2.8" :fill="edgeState(idx, idx + 1) === 'active' ? '#7dd3fc' : '#6ee7b7'">
-                                                        <animateMotion :dur="edgeState(idx, idx + 1) === 'active' ? '0.75s' : '1.45s'" begin="0.45s" repeatCount="indefinite" path="M 0 22 L 96 22" />
-                                                    </circle>
-                                                </g>
-                                            </template>
-                                            <!-- Arrow Tip -->
-                                            <polygon points="91,15 100,22 91,29"
-                                                     :fill="edgeState(idx, idx + 1) === 'done' ? '#22d3ee' : (edgeState(idx, idx + 1) === 'active' ? '#fbbf24' : (edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.38)'))"/>
-                                        </svg>
+                            <!-- STRAIGHT VERTICAL LIQUID ROPE CONNECTING ROW TURN TO NEXT BOX BELOW (No Diagonal Backwards Line!) -->
+                            <div x-show="rIdx < nodeRows().length - 1"
+                                 class="grid items-center gap-0"
+                                 style="grid-template-columns: 1fr 78px 1fr 78px 1fr;">
+                                <!-- Left Column Vertical Rope (when reversed row turns down to next row's left box: 06 -> 07) -->
+                                <div class="flex justify-center">
+                                    <div x-show="row.reversed" class="im-rope-v">
+                                        <div x-show="vEdgeState(row) !== 'pending'"
+                                             class="im-liquid-v"
+                                             :class="[
+                                                vEdgeState(row) === 'failed' ? 'im-liquid-failed-h' : (vEdgeState(row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
+                                                waterFlowOn && vEdgeState(row) !== 'failed'
+                                                    ? (vEdgeState(row) === 'active' ? 'im-flow-ttb-fast' : 'im-flow-ttb')
+                                                    : ''
+                                             ]"></div>
+                                        <template x-if="waterFlowOn && (vEdgeState(row) === 'done' || vEdgeState(row) === 'active')">
+                                            <div>
+                                                <span class="im-bead-v" :class="vEdgeState(row) === 'active' ? 'im-bead-ttb-fast' : 'im-bead-ttb'"></span>
+                                                <span class="im-bead-v" style="animation-delay:0.4s;" :class="vEdgeState(row) === 'active' ? 'im-bead-ttb-fast' : 'im-bead-ttb'"></span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
-                            </template>
+                                <div></div>
+                                <div></div>
+                                <div></div>
+                                <!-- Right Column Vertical Rope (when normal row turns down to next row's right box: 03 -> 04) -->
+                                <div class="flex justify-center">
+                                    <div x-show="!row.reversed" class="im-rope-v">
+                                        <div x-show="vEdgeState(row) !== 'pending'"
+                                             class="im-liquid-v"
+                                             :class="[
+                                                vEdgeState(row) === 'failed' ? 'im-liquid-failed-h' : (vEdgeState(row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
+                                                waterFlowOn && vEdgeState(row) !== 'failed'
+                                                    ? (vEdgeState(row) === 'active' ? 'im-flow-ttb-fast' : 'im-flow-ttb')
+                                                    : ''
+                                             ]"></div>
+                                        <template x-if="waterFlowOn && (vEdgeState(row) === 'done' || vEdgeState(row) === 'active')">
+                                            <div>
+                                                <span class="im-bead-v" :class="vEdgeState(row) === 'active' ? 'im-bead-ttb-fast' : 'im-bead-ttb'"></span>
+                                                <span class="im-bead-v" style="animation-delay:0.4s;" :class="vEdgeState(row) === 'active' ? 'im-bead-ttb-fast' : 'im-bead-ttb'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-
-                        <!-- LONG CURVED WATER-FLOW CONDUIT BRIDGE BETWEEN ROWS (Row End -> Next Row Start!) -->
-                        <div x-show="rIdx < nodeRows().length - 1" class="w-full h-12 px-4">
-                            <svg class="w-full h-12 overflow-visible" viewBox="0 0 1000 52" preserveAspectRatio="none">
-                                <!-- Outer Conduit Pipe -->
-                                <path d="M 855 0 C 855 30, 145 22, 145 52" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10"/>
-                                <path d="M 855 0 C 855 30, 145 22, 145 52" fill="none" stroke="#0b1326" stroke-width="6.5"/>
-                                <!-- Flowing Water Core -->
-                                <path x-show="edgeState(row.startIndex + 2, row.startIndex + 3) !== 'pending'"
-                                      d="M 855 0 C 855 30, 145 22, 145 52" fill="none"
-                                      :stroke="edgeState(row.startIndex + 2, row.startIndex + 3) === 'failed' ? '#f43f5e' : (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? 'url(#imWaterActive)' : 'url(#imWaterDone)')"
-                                      stroke-width="4.5"
-                                      :class="waterFlowOn ? (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? 'im-water-surge' : 'im-water-stream') : ''"/>
-                                <!-- Flowing Water Droplets Along the Long Curved Pipe -->
-                                <template x-if="waterFlowOn && (edgeState(row.startIndex + 2, row.startIndex + 3) === 'done' || edgeState(row.startIndex + 2, row.startIndex + 3) === 'active')">
-                                    <g>
-                                        <circle r="4.5" :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#fde047' : '#a5f3fc'" filter="drop-shadow(0 0 7px #22d3ee)">
-                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
-                                        </circle>
-                                        <circle r="3.4" :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#7dd3fc' : '#6ee7b7'">
-                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" begin="0.7s" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
-                                        </circle>
-                                        <circle r="3" fill="#38bdf8">
-                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" begin="1.4s" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
-                                        </circle>
-                                    </g>
-                                </template>
-                                <polygon points="138,43 145,52 152,43"
-                                         :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'done' ? '#22d3ee' : (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#fbbf24' : 'rgba(148,163,184,0.4)')"/>
-                            </svg>
-                        </div>
-                    </div>
-                </template>
+                    </template>
+                </div>
             </div>
         </div>
     </div>
