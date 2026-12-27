@@ -1294,9 +1294,15 @@ HTML);
         $fontHead = $theme['font_head'];
         $pageBg = $theme['page_bg'];
         $bandBg = $theme['band_bg'];
-        $heroImg = $theme['hero_img'];
-        $heroH1 = ! empty($aiCopy['hero_headline']) ? e((string) $aiCopy['hero_headline']) : $theme['hero_h1'];
-        $heroSub = ! empty($aiCopy['hero_sub']) ? e((string) $aiCopy['hero_sub']) : $theme['hero_sub'];
+        $nicheLower = strtolower($nicheHint . ' ' . $brand);
+        $isExcavatorFocus = str_contains($nicheLower, 'excavator') || str_contains($nicheLower, 'terror') || str_contains($nicheLower, 'digger');
+        $heroImg = $isExcavatorFocus ? '../_assets/terror-xvii-storm-hero.jpg' : $theme['hero_img'];
+        $heroH1 = ! empty($aiCopy['hero_headline'])
+            ? e((string) $aiCopy['hero_headline'])
+            : ($isExcavatorFocus ? e($focusLabel) . '.<span> Built to Dig.</span>' : $theme['hero_h1']);
+        $heroSub = ! empty($aiCopy['hero_sub'])
+            ? e((string) $aiCopy['hero_sub'])
+            : ($isExcavatorFocus ? 'EPA-certified Kubota diesel compact mini excavator with hydraulic thumb, dual auxiliary lines, and direct USA warehouse delivery.' : $theme['hero_sub']);
         $extraCss = $theme['extra_css'];
         $seeMoreTarget = $siteMode === 'ecommerce' ? 'shop.html' : '#ecwid-store';
         $navLinksHtml = $siteMode === 'ecommerce'
