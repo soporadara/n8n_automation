@@ -1519,12 +1519,19 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
-     * 4. n8n -> Access & Roles (Searchable & Paginated for 200+ Company Members)
+     * 4. n8n -> Users, Login Security & Access Roles (Create Users, Password Reset, Lockout Control, RBAC)
      */
     public function access(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
-        $usersQuery = User::where('is_active', true)->orderBy('name');
+        $statusFilter = trim((string) $request->query('status', 'all'));
+
+        $usersQuery = User::orderByDesc('is_active')->orderBy('name');
+        if ($statusFilter === 'active') {
+            $usersQuery->where('is_active', true);
+        } elseif ($statusFilter === 'suspended') {
+            $usersQuery->where('is_active', false);
+        }
         if ($search !== '') {
             $usersQuery->where(function ($uq) use ($search) {
                 $uq->where('name', 'like', '%' . $search . '%')
@@ -1533,7 +1540,9 @@ class N8nWorkspaceController extends Controller
             });
         }
 
-        $users = $usersQuery->paginate(25, ['id', 'name', 'username', 'email'])->withQueryString();
+        $users = $usersQuery->paginate(25, [
+            'id', 'name', 'username', 'email', 'is_active', 'last_login_at', 'last_login_ip', 'failed_login_count', 'locked_until', 'created_at',
+        ])->withQueryString();
         $allUsersForSelect = User::where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']);
         $roles = DB::table('ai_roles')->orderBy('department')->orderBy('name')->get();
         $userIds = $users->pluck('id')->map(fn ($id) => (string) $id)->all();
@@ -1547,15 +1556,283 @@ class N8nWorkspaceController extends Controller
             ->groupBy('user_id');
         $staffByUser = DB::table('ai_staff')->whereIn('user_id', $userIds)->get()->keyBy('user_id');
 
+        $securitySummary = [
+            'total_users'     => User::count(),
+            'active_users'    => User::where('is_active', true)->count(),
+            'suspended_users' => User::where('is_active', false)->count(),
+            'locked_users'    => User::whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
+            'recent_auth'     => AiAuditLog::where('action', 'like', 'auth.%')->orWhere('action', 'like', 'user.%')->orderByDesc('id')->limit(10)->get(),
+        ];
+
         return view('n8n.access', [
             'users'             => $users,
             'allUsersForSelect' => $allUsersForSelect,
             'search'            => $search,
+            'statusFilter'      => $statusFilter,
             'roles'             => $roles,
             'assignments'       => $assignments,
             'staffByUser'       => $staffByUser,
+            'securitySummary'   => $securitySummary,
             'userPerms'         => $this->perms->permissionsFor($request->user()),
         ]);
+    }
+
+    /**
+     * POST /n8n/access/users — Create a new workspace user with bcrypt password, squad mapping & role
+     */
+    public function createUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name'       => ['required', 'string', 'max:120'],
+            'email'      => ['required', 'email', 'max:180', 'unique:users,email'],
+            'username'   => ['nullable', 'string', 'max:60', 'alpha_dash'],
+            'password'   => ['required', 'string', 'min:8', 'max:100'],
+            'department' => ['required', 'in:digital,admin,exec'],
+            'team'       => ['nullable', 'string', 'max:80'],
+            'role_id'    => ['nullable', 'integer', 'exists:ai_roles,id'],
+        ]);
+
+        $actor = $request->user();
+        $username = trim((string) ($validated['username'] ?? ''));
+        if ($username === '') {
+            $username = Str::slug(Str::before($validated['email'], '@'), '_') . '_' . random_int(10, 99);
+        }
+
+        $newUser = DB::transaction(function () use ($validated, $username, $actor) {
+            $u = User::create([
+                'name'       => trim($validated['name']),
+                'email'      => strtolower(trim($validated['email'])),
+                'username'   => $username,
+                'password'   => \Illuminate\Support\Facades\Hash::make($validated['password']),
+                'is_active'  => true,
+                'team'       => $validated['team'] ?: null,
+            ]);
+
+            DB::table('ai_staff')->updateOrInsert(
+                ['user_id' => (string) $u->id],
+                [
+                    'display_name' => $u->name,
+                    'department'   => $validated['department'],
+                    'team'         => $validated['team'] ?: null,
+                ]
+            );
+
+            if (! empty($validated['role_id'])) {
+                DB::table('ai_user_roles')->updateOrInsert(
+                    ['user_id' => (string) $u->id, 'role_id' => (int) $validated['role_id']],
+                    ['granted_by' => (string) $actor->id, 'granted_at' => now(), 'expires_at' => null]
+                );
+            }
+
+            AiAuditLog::record(
+                (string) $actor->id,
+                'user.created',
+                'user',
+                (string) $u->id,
+                ['email' => $u->email, 'department' => $validated['department'], 'team' => $validated['team'] ?: null, 'role_id' => $validated['role_id'] ?? null],
+                implode(',', $this->perms->rolesFor($actor))
+            );
+
+            return $u;
+        });
+
+        return back()->with('success', "Created user {$newUser->name} ({$newUser->email}). They can now log in at /login.");
+    }
+
+    /**
+     * POST /n8n/access/users/{user}/toggle — Activate or Suspend a user account (prevents self-suspend)
+     */
+    public function toggleUserStatus(Request $request, User $user): RedirectResponse
+    {
+        $actor = $request->user();
+        if ((int) $user->id === (int) $actor->id) {
+            return back()->with('error', 'You cannot suspend your own currently signed-in admin account.');
+        }
+
+        $next = ! (bool) $user->is_active;
+        $updates = ['is_active' => $next];
+        if ($next) {
+            $updates['failed_login_count'] = 0;
+            $updates['locked_until'] = null;
+        }
+        $user->forceFill($updates)->save();
+
+        AiAuditLog::record(
+            (string) $actor->id,
+            $next ? 'user.activated' : 'user.suspended',
+            'user',
+            (string) $user->id,
+            ['email' => $user->email, 'is_active' => $next],
+            implode(',', $this->perms->rolesFor($actor))
+        );
+
+        return back()->with('success', $next ? "Activated account for {$user->name}." : "Suspended account for {$user->name} (login blocked immediately).");
+    }
+
+    /**
+     * POST /n8n/access/users/{user}/reset-password — Admin password reset + unlock
+     */
+    public function resetUserPassword(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'new_password' => ['required', 'string', 'min:8', 'max:100'],
+        ]);
+
+        $actor = $request->user();
+        $user->forceFill([
+            'password'           => \Illuminate\Support\Facades\Hash::make($validated['new_password']),
+            'failed_login_count' => 0,
+            'locked_until'       => null,
+        ])->save();
+
+        AiAuditLog::record(
+            (string) $actor->id,
+            'user.password_reset',
+            'user',
+            (string) $user->id,
+            ['email' => $user->email],
+            implode(',', $this->perms->rolesFor($actor))
+        );
+
+        return back()->with('success', "Password reset & login lock cleared for {$user->name} ({$user->email}).");
+    }
+
+    /**
+     * POST /n8n/access/users/{user}/unlock — Clear failed login lockout immediately
+     */
+    public function unlockUser(Request $request, User $user): RedirectResponse
+    {
+        $actor = $request->user();
+        $user->forceFill(['failed_login_count' => 0, 'locked_until' => null])->save();
+        \Illuminate\Support\Facades\RateLimiter::clear('login:' . sha1(strtolower($user->email) . '|' . $request->ip()));
+
+        AiAuditLog::record(
+            (string) $actor->id,
+            'user.unlocked',
+            'user',
+            (string) $user->id,
+            ['email' => $user->email],
+            implode(',', $this->perms->rolesFor($actor))
+        );
+
+        return back()->with('success', "Unlocked login for {$user->name}.");
+    }
+
+    /**
+     * GET /n8n/blogs — Dedicated SEO Blogs & Google Docs Production Studio
+     */
+    public function blogsHub(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $query = AiDraft::where('department', 'digital')
+            ->where(function ($q) {
+                $q->where('platform', 'blog')->orWhere('draft_type', 'blog');
+            })
+            ->orderByDesc('id');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('subject', 'like', '%' . $search . '%')
+                  ->orWhere('source_ref', 'like', '%' . $search . '%')
+                  ->orWhere('draft_content', 'like', '%' . $search . '%');
+            });
+        }
+
+        $blogs = $query->paginate(15)->withQueryString();
+        $stats = [
+            'total'    => AiDraft::where('department', 'digital')->where(fn ($q) => $q->where('platform', 'blog')->orWhere('draft_type', 'blog'))->count(),
+            'pending'  => AiDraft::where('department', 'digital')->where(fn ($q) => $q->where('platform', 'blog')->orWhere('draft_type', 'blog'))->whereIn('status', ['ai_draft', 'escalated'])->count(),
+            'approved' => AiDraft::where('department', 'digital')->where(fn ($q) => $q->where('platform', 'blog')->orWhere('draft_type', 'blog'))->whereIn('status', ['approved', 'edited_approved'])->count(),
+        ];
+
+        return view('n8n.blogs-hub', [
+            'blogs'             => $blogs,
+            'stats'             => $stats,
+            'search'            => $search,
+            'automationEnabled' => AiSetting::isAutomationEnabled(),
+        ]);
+    }
+
+    /**
+     * GET /n8n/social — Dedicated 7-Channel Social Media Hub (19:00 Asia/Phnom_Penh + Connection Guide & Config)
+     */
+    public function socialHub(Request $request): View
+    {
+        $channelsMeta = [
+            'facebook'  => ['label' => 'Facebook Page',   'icon' => '📘', 'api_type' => 'Meta Graph API (Page Token)',    'format' => 'Carousel / Photo + CTA Link', 'env' => 'IM_FB_PAGE_ID + Meta OAuth'],
+            'instagram' => ['label' => 'Instagram',       'icon' => '📸', 'api_type' => 'Meta Graph API (IG Business)',   'format' => '4:5 Carousel / 9:16 Reel',    'env' => 'IM_IG_USER_ID + Meta OAuth'],
+            'x'         => ['label' => 'X (Twitter)',     'icon' => '𝕏',  'api_type' => 'X API v2 / Scheduler Webhook',   'format' => 'Short Spec Thread + Photo',   'env' => 'X_OAUTH2_TOKEN or Buffer'],
+            'pinterest' => ['label' => 'Pinterest',       'icon' => '📌', 'api_type' => 'Pinterest API v5 (Board Pin)',   'format' => '2:3 Vertical Spec Pin',       'env' => 'PINTEREST_TOKEN + BOARD_ID'],
+            'youtube'   => ['label' => 'YouTube Shorts',  'icon' => '▶️', 'api_type' => 'YouTube Data API v3',            'format' => '15-45s Jobsite Short + Desc', 'env' => 'GOOGLE_YOUTUBE_OAUTH2'],
+            'tiktok'    => ['label' => 'TikTok',          'icon' => '🎵', 'api_type' => 'TikTok Content Posting API',     'format' => '15-30s Walkaround Clip',      'env' => 'TIKTOK_ACCESS_TOKEN (or Ready Pack)'],
+            'tumblr'    => ['label' => 'Tumblr',          'icon' => '📝', 'api_type' => 'Tumblr API v2 / Ready Pack',     'format' => 'Photo + Spec Summary + Tags', 'env' => 'TUMBLR_OAUTH (or Ready Pack)'],
+        ];
+
+        $savedEnabled = json_decode((string) (AiSetting::getValue('im_social_api_channels') ?: '["facebook","instagram","pinterest"]'), true);
+        if (! is_array($savedEnabled)) {
+            $savedEnabled = ['facebook', 'instagram', 'pinterest'];
+        }
+
+        $socialConfig = [
+            'api_channels'     => $savedEnabled,
+            'publish_time'     => AiSetting::getValue('im_social_publish_time', '19:00') ?: '19:00',
+            'timezone'         => 'Asia/Phnom_Penh',
+            'ready_pack_dest'  => AiSetting::getValue('im_social_ready_dest', 'telegram_slack') ?: 'telegram_slack',
+            'telegram_chat_id' => AiSetting::getValue('im_telegram_chat_id', ''),
+            'slack_channel'    => AiSetting::getValue('im_slack_channel', '#impossible-machinery-social'),
+            'drive_folder_url' => AiSetting::getValue('im_drive_media_folder', ''),
+        ];
+
+        $posts = AiDraft::where('department', 'digital')
+            ->where(function ($q) {
+                $q->where('platform', 'social')->orWhere('draft_type', 'social');
+            })
+            ->orderByDesc('id')
+            ->paginate(12);
+
+        return view('n8n.social-hub', [
+            'channelsMeta'      => $channelsMeta,
+            'socialConfig'      => $socialConfig,
+            'posts'             => $posts,
+            'automationEnabled' => AiSetting::isAutomationEnabled(),
+        ]);
+    }
+
+    /**
+     * POST /n8n/social/channels — Save Modular 7-Channel API vs Ready-to-Post Routing & 19:00 ICT Settings
+     */
+    public function saveSocialChannelSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'api_channels'     => ['nullable', 'array'],
+            'api_channels.*'   => ['in:facebook,instagram,x,pinterest,youtube,tiktok,tumblr'],
+            'publish_time'     => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'ready_pack_dest'  => ['required', 'in:telegram_slack,telegram,slack'],
+            'telegram_chat_id' => ['nullable', 'string', 'max:120'],
+            'slack_channel'    => ['nullable', 'string', 'max:120'],
+            'drive_folder_url' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $actorId = (string) $request->user()->id;
+        $channels = array_values(array_unique($validated['api_channels'] ?? []));
+
+        AiSetting::setValue('im_social_api_channels', json_encode($channels), $actorId);
+        AiSetting::setValue('im_social_publish_time', $validated['publish_time'], $actorId);
+        AiSetting::setValue('im_social_ready_dest', $validated['ready_pack_dest'], $actorId);
+        AiSetting::setValue('im_telegram_chat_id', trim((string) ($validated['telegram_chat_id'] ?? '')), $actorId);
+        AiSetting::setValue('im_slack_channel', trim((string) ($validated['slack_channel'] ?? '#impossible-machinery-social')), $actorId);
+        AiSetting::setValue('im_drive_media_folder', trim((string) ($validated['drive_folder_url'] ?? '')), $actorId);
+
+        AiAuditLog::record(
+            $actorId,
+            'social.channels.updated',
+            'ai_settings',
+            'im_social_hub',
+            ['api_channels' => $channels, 'publish_time' => $validated['publish_time'], 'timezone' => 'Asia/Phnom_Penh'],
+            implode(',', $this->perms->rolesFor($request->user()))
+        );
+
+        return back()->with('success', 'Saved 7-Channel Social Hub routing (' . count($channels) . ' API Auto-Post · ' . (7 - count($channels)) . ' Ready-to-Post Pack · ' . $validated['publish_time'] . ' Asia/Phnom_Penh).');
     }
 
     public function grantRole(Request $request): RedirectResponse

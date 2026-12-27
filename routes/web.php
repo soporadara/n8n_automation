@@ -39,6 +39,20 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
             ->name('digital');
 
+        // Dedicated SEO Blogs & Google Docs Engine
+        Route::get('/blogs', [N8nWorkspaceController::class, 'blogsHub'])
+            ->middleware('ai.permission:digital.ai.view|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('blogs');
+
+        // Dedicated 7-Channel Social Media Hub (19:00 ICT + API / Ready-to-Post Configurator + Connection Guide)
+        Route::get('/social', [N8nWorkspaceController::class, 'socialHub'])
+            ->middleware('ai.permission:digital.ai.view|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('social');
+
+        Route::post('/social/channels', [N8nWorkspaceController::class, 'saveSocialChannelSettings'])
+            ->middleware('ai.permission:digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('social.channels.save');
+
         Route::post('/digital/launch', [N8nWorkspaceController::class, 'launchDigitalAutomation'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
             ->name('digital.launch');
@@ -117,6 +131,22 @@ Route::middleware('auth')
         Route::get('/access', [N8nWorkspaceController::class, 'access'])
             ->middleware('ai.permission:admin.users.manage')
             ->name('access');
+
+        Route::post('/access/users', [N8nWorkspaceController::class, 'createUser'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.users.create');
+
+        Route::post('/access/users/{user}/toggle', [N8nWorkspaceController::class, 'toggleUserStatus'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.users.toggle');
+
+        Route::post('/access/users/{user}/reset-password', [N8nWorkspaceController::class, 'resetUserPassword'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.users.reset-password');
+
+        Route::post('/access/users/{user}/unlock', [N8nWorkspaceController::class, 'unlockUser'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.users.unlock');
 
         Route::post('/access/grant', [N8nWorkspaceController::class, 'grantRole'])
             ->middleware('ai.permission:admin.users.manage')

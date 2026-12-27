@@ -1,11 +1,13 @@
 @php
     $isAutoOn = \App\Models\Ai\AiSetting::isAutomationEnabled();
     $pageMeta = match (true) {
-        request()->routeIs('n8n.digital')   => ['title' => 'Digital AI Hub', 'sub' => 'Auto-Build Websites, Website QC, SEO Blogs, Social Media & Product Content · Team A ↔ Team B Cross-Review'],
-        request()->routeIs('n8n.monitor')   => ['title' => 'Live Workflow Canvas & Monitor', 'sub' => 'Real-time step-by-step visual pipeline progress across Websites, SEO Blogs, Social Media & QC'],
+        request()->routeIs('n8n.digital')   => ['title' => 'Website Builder & Digital AI Hub', 'sub' => 'Fast Framework & WordPress + Plugins Builder, Website QC & Schedules · Team A ↔ Team B Cross-Review'],
+        request()->routeIs('n8n.blogs')     => ['title' => 'SEO Blogs & Google Docs Engine', 'sub' => 'Contractor-grade buying guides (Stone Crusher standard) + 3 SKU image prompts + WordPress Drafts + .docx'],
+        request()->routeIs('n8n.social')    => ['title' => '7-Channel Social Media Hub (19:00 ICT)', 'sub' => 'Asia/Phnom_Penh · Modular API Auto-Post + Telegram/Slack Ready-to-Post Packs across all 7 platforms'],
+        request()->routeIs('n8n.monitor')   => ['title' => 'Live Workflow Canvas & Monitor', 'sub' => 'Real-time red-flow pipeline progress across Websites, SEO Blogs, Social Media & QC'],
         request()->routeIs('n8n.reviews')   => ['title' => 'AI Drafts & Reviews', 'sub' => 'Human-in-the-loop approval queue · Maker ≠ Checker enforced'],
         request()->routeIs('n8n.workflows') => ['title' => 'n8n Studio & Workflows', 'sub' => 'Live visual workflow canvas for Website, QC, Blog, SMM & Product Content automations'],
-        request()->routeIs('n8n.access')    => ['title' => 'Access & Roles', 'sub' => 'Control-plane RBAC with optional expiry & Production A/B cross-QC mapping'],
+        request()->routeIs('n8n.access')    => ['title' => 'Users, Login & Security', 'sub' => 'Create accounts, reset passwords, lockout control, rate limiting & RBAC cross-QC roles'],
         request()->routeIs('n8n.settings')  => ['title' => 'Tokens & Settings', 'sub' => 'Hashed service tokens, kill switch & webhook endpoints'],
         request()->routeIs('n8n.audit-log') => ['title' => 'Audit Log', 'sub' => 'Tamper-proof append-only security & AI decision trail'],
         default                             => ['title' => 'n8n Automation Dashboard', 'sub' => 'Real-time Digital Media AI quality, latency, and token analytics (Websites, QC, Blogs & Social Content)'],

@@ -159,20 +159,11 @@
 
                 <div x-show="collapsed || openGroups.workspace" class="space-y-1">
                     @if($hasPerm('digital.stats.view', 'admin.audit.read', 'admin.ai.configure'))
-                    <a href="{{ route('n8n.dashboard') }}" title="Dashboard"
+                    <a href="{{ route('n8n.dashboard') }}" title="Real-Time Dashboard"
                        :class="collapsed ? 'justify-center px-0' : ''"
                        class="nav-pill {{ request()->routeIs('n8n.dashboard') ? 'active' : '' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
                         <span x-show="!collapsed">Dashboard</span>
-                    </a>
-                    @endif
-
-                    @if($hasPerm('digital.ai.view', 'digital.listing.approve', 'digital.content.approve', 'digital.stats.view', 'qc.review', 'admin.ai.configure'))
-                    <a href="{{ route('n8n.digital') }}" title="Digital AI Hub"
-                       :class="collapsed ? 'justify-center px-0' : ''"
-                       class="nav-pill {{ request()->routeIs('n8n.digital') && !in_array(request()->query('tab'), ['websites', 'schedules'], true) ? 'active' : '' }}">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                        <span x-show="!collapsed">Digital AI Hub</span>
                     </a>
                     @endif
 
@@ -187,7 +178,7 @@
                     @endif
 
                     @if($hasPerm('digital.ai.view', 'digital.listing.approve', 'digital.content.approve', 'qc.review', 'admin.ai.configure'))
-                    <a href="{{ route('n8n.reviews') }}" title="Review Queue"
+                    <a href="{{ route('n8n.reviews') }}" title="Review Queue (Maker != Checker)"
                        :class="collapsed ? 'justify-center px-0' : ''"
                        class="nav-pill {{ request()->routeIs('n8n.reviews') ? 'active' : '' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -200,7 +191,7 @@
                 </div>
             </div>
 
-            <!-- GROUP 2: QUICK PIPELINES -->
+            <!-- GROUP 2: PRODUCTION STUDIO -->
             @if($hasPerm('digital.ai.view', 'digital.listing.approve', 'digital.content.approve', 'digital.stats.view', 'qc.review', 'admin.ai.configure'))
             <div class="space-y-1">
                 <button x-show="!collapsed" type="button" @click="openGroups.pipelines = !openGroups.pipelines" class="nav-group-btn">
@@ -208,51 +199,61 @@
                     <svg class="w-3 h-3 transition-transform" :class="openGroups.pipelines ? '' : '-rotate-90'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
                 <div x-show="collapsed || openGroups.pipelines" class="space-y-1">
-                    <a href="{{ route('n8n.file-manager') }}" title="File Manager (All Websites / framework / wordpress)"
+                    <a href="{{ route('n8n.digital') }}" title="Website Builder & Digital AI Hub"
+                       :class="collapsed ? 'justify-center px-0' : ''"
+                       class="nav-pill {{ request()->routeIs('n8n.digital') ? 'active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                        <span x-show="!collapsed">Website Builder</span>
+                    </a>
+
+                    <a href="{{ route('n8n.file-manager') }}" title="macOS Finder File Manager (/framework & /wordpress)"
                        :class="collapsed ? 'justify-center px-0' : ''"
                        class="nav-pill {{ request()->routeIs('n8n.file-manager', 'n8n.websites.manager') ? 'active' : '' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                         <span x-show="!collapsed">File Manager</span>
                     </a>
-                    <a href="{{ route('n8n.digital', ['tab' => 'websites']) }}" title="Auto-Built Websites"
+
+                    <a href="{{ route('n8n.blogs') }}" title="SEO Blogs & Google Docs Engine"
                        :class="collapsed ? 'justify-center px-0' : ''"
-                       class="nav-pill {{ request()->routeIs('n8n.digital') && request()->query('tab') === 'websites' ? 'active' : '' }}">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                        <span x-show="!collapsed">Websites Gallery</span>
+                       class="nav-pill {{ request()->routeIs('n8n.blogs') ? 'active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        <span x-show="!collapsed">SEO Blogs &amp; Docs</span>
                     </a>
-                    <a href="{{ route('n8n.digital', ['tab' => 'schedules']) }}" title="19:00 ICT Schedules"
+
+                    <a href="{{ route('n8n.social') }}" title="7-Channel Social Media Hub (19:00 ICT)"
                        :class="collapsed ? 'justify-center px-0' : ''"
-                       class="nav-pill {{ request()->routeIs('n8n.digital') && request()->query('tab') === 'schedules' ? 'active' : '' }}">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span x-show="!collapsed">19:00 ICT Schedules</span>
+                       class="nav-pill {{ request()->routeIs('n8n.social') ? 'active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                        <span x-show="!collapsed">Social Media Hub</span>
+                        <span x-show="!collapsed" class="ml-auto px-1.5 py-0.5 text-[9px] font-bold rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">7-CH</span>
                     </a>
                 </div>
             </div>
             @endif
 
-            <!-- GROUP 3: ADMINISTRATION -->
+            <!-- GROUP 3: ADMIN & SECURITY -->
             <div class="space-y-1">
                 <button x-show="!collapsed" type="button" @click="openGroups.admin = !openGroups.admin" class="nav-group-btn">
-                    <span>Administration</span>
+                    <span>Admin &amp; Security</span>
                     <svg class="w-3 h-3 transition-transform" :class="openGroups.admin ? '' : '-rotate-90'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
 
                 <div x-show="collapsed || openGroups.admin" class="space-y-1">
+                    @if($hasPerm('admin.users.manage'))
+                    <a href="{{ route('n8n.access') }}" title="Users, Login & Security"
+                       :class="collapsed ? 'justify-center px-0' : ''"
+                       class="nav-pill {{ request()->routeIs('n8n.access') ? 'active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span x-show="!collapsed">Users &amp; Security</span>
+                    </a>
+                    @endif
+
                     @if($hasPerm('admin.ai.configure'))
                     <a href="{{ route('n8n.workflows') }}" title="Workflows & Studio"
                        :class="collapsed ? 'justify-center px-0' : ''"
                        class="nav-pill {{ request()->routeIs('n8n.workflows') ? 'active' : '' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.59 8.59L15.42 15.42"/><circle cx="18" cy="6" r="3"/><path d="M8.59 6H15"/></svg>
                         <span x-show="!collapsed">Workflows &amp; Studio</span>
-                    </a>
-                    @endif
-
-                    @if($hasPerm('admin.users.manage'))
-                    <a href="{{ route('n8n.access') }}" title="Access & Roles"
-                       :class="collapsed ? 'justify-center px-0' : ''"
-                       class="nav-pill {{ request()->routeIs('n8n.access') ? 'active' : '' }}">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        <span x-show="!collapsed">Access &amp; Roles</span>
                     </a>
                     @endif
 

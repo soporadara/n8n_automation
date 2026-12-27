@@ -12,6 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [
+            \App\Http\Middleware\SecurityHeaders::class,
+        ]);
         $middleware->alias([
             'ai.permission' => \App\Http\Middleware\EnsureAiPermission::class,
             'n8n.token'     => \App\Http\Middleware\VerifyN8nServiceToken::class,
