@@ -639,7 +639,7 @@ class N8nWorkspaceController extends Controller
                     default => 'product',
                 };
 
-                $totalSteps = in_array($category, ['website', 'blog', 'smm'], true) ? 6 : ($category === 'qc' ? 5 : 4);
+                $totalSteps = in_array($category, ['website', 'blog', 'smm'], true) ? 9 : 6;
                 if ($done) {
                     $activeStep = $totalSteps + 1; // all steps done
                 } elseif ($failed) {

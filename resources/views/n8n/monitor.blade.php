@@ -19,12 +19,17 @@
         0% { background-position: -240px 0; }
         100% { background-position: 240px 0; }
     }
-    @keyframes im-flow-dash {
-        to { stroke-dashoffset: -28; }
+    @keyframes im-water-flow {
+        from { stroke-dashoffset: 48; }
+        to { stroke-dashoffset: 0; }
+    }
+    @keyframes im-water-fast {
+        from { stroke-dashoffset: 48; }
+        to { stroke-dashoffset: 0; }
     }
     @keyframes im-node-pulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45), 0 14px 32px -8px rgba(245, 158, 11, 0.35); }
-        50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0), 0 16px 38px -6px rgba(245, 158, 11, 0.6); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45), 0 14px 34px -8px rgba(56, 189, 248, 0.35); }
+        50% { box-shadow: 0 0 0 9px rgba(56, 189, 248, 0), 0 18px 40px -6px rgba(245, 158, 11, 0.55); }
     }
     .im-radar-green { animation: im-radar 1.8s infinite; }
     .im-radar-amber { animation: im-radar-amber 1.4s infinite; }
@@ -34,16 +39,21 @@
         background-size: 240px 100%;
         animation: im-shimmer 1.25s linear infinite;
     }
-    .im-flow-dash {
-        stroke-dasharray: 7 7;
-        animation: im-flow-dash 1.05s linear infinite;
+    /* Liquid Water-Flow Cable Animations */
+    .im-water-stream {
+        stroke-dasharray: 14 10;
+        animation: im-water-flow 1.15s linear infinite;
+    }
+    .im-water-surge {
+        stroke-dasharray: 16 8;
+        animation: im-water-fast 0.65s linear infinite;
     }
     .im-canvas-bg {
-        background-color: #070b16;
+        background-color: #060a14;
         background-image:
-            radial-gradient(rgba(148, 163, 184, 0.2) 1px, transparent 1px),
-            radial-gradient(circle at 15% 18%, rgba(234, 75, 113, 0.14), transparent 40%),
-            radial-gradient(circle at 86% 80%, rgba(56, 189, 248, 0.13), transparent 44%);
+            radial-gradient(rgba(148, 163, 184, 0.19) 1px, transparent 1px),
+            radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.14), transparent 38%),
+            radial-gradient(circle at 86% 82%, rgba(16, 185, 129, 0.12), transparent 44%);
         background-size: 24px 24px, 100% 100%, 100% 100%;
     }
     .im-dark-scroll {
@@ -65,7 +75,8 @@
         selectedRunId: null,
         selectedNodeIdx: null,
         fullscreen: false,
-        showRunsRail: true,
+        showRunsRail: localStorage.getItem('im-monitor-runs-rail') === '1',
+        waterFlowOn: localStorage.getItem('im-monitor-water-flow') !== '0',
         replaying: false,
         replayStep: 0,
         replayTimer: null,
@@ -82,78 +93,102 @@
 
         blueprints: {
             website: {
-                label: 'Website Building Pipeline',
+                label: 'Website Building Pipeline (9 Stages)',
                 icon: '🌐',
-                accent: '#f43f5e',
+                accent: '#06b6d4',
                 nodes: [
-                    { code: '01', icon: '🚀', title: 'Start Website Build', sub: 'Brand, Domain, Class & Site Mode', detail: 'Validates brand name, domain, mode (Full-Menu E-Commerce or 1-Page Landing), and Ecwid / custom store script.' },
-                    { code: '02', icon: '✨', title: 'Gemini AI / agy Engine', sub: 'Hero, Copy, Guides & FAQs', detail: 'Generates bespoke contractor-focused headlines, About Us, 3 Buying Guides, FAQs, and design palette tokens.' },
-                    { code: '03', icon: '🚜', title: 'Front Products & Store', sub: '5-Photo Cards + See More → Script', detail: 'Attaches 5-photo featured front products with Quick Inspect modal and wires every See More button straight to your store script.' },
-                    { code: '04', icon: '🗂️', title: 'Multi-Page & Clean URL', sub: 'Home, Shop, Blog, About, .htaccess', detail: 'Renders cohesive navigation pages (index.html, shop.html, blog.html, about.html, contact.html) and cleanUrls:true .htaccess rules.' },
-                    { code: '05', icon: '🛡️', title: 'ZIP Package & QC', sub: 'Zero #!, Clean HTML & Archive', detail: 'Packages deployable WordPress theme or HTML/React .zip and verifies clean URLs, metadata, and zero script errors.' },
-                    { code: '06', icon: '✅', title: 'Live Preview Ready', sub: 'Websites Gallery & Review Queue', detail: 'Publishes instant Live Preview URL, Shop Store URL, and downloadable .zip to Digital AI Hub.' }
+                    { code: '01', icon: '🚀', title: 'Start & Allocate webN', sub: 'Assign web1, web2... + Lock Config', detail: 'Allocates next sequential folder name (web1, web2, web3...) and initializes website workspace.' },
+                    { code: '02', icon: '🧩', title: 'Select Platform & Mode', sub: 'Framework or WP · E-Com / Landing', detail: 'Configures Framework vs WordPress + Plugins architecture and Full-Menu E-Commerce vs 1-Page Landing mode.' },
+                    { code: '03', icon: '✨', title: 'Gemini AI Copy & SEO', sub: 'Hero, About, Buying Guides & FAQs', detail: 'Calls Gemini 2.5 Flash API to generate contractor-focused headlines, guides, and metadata in seconds.' },
+                    { code: '04', icon: '🎨', title: 'Design Theme & Motion', sub: 'Archetype Palette, Fonts & Animations', detail: 'Applies chosen industrial design archetype, typography, glass navigation, and smooth UI animations.' },
+                    { code: '05', icon: '🚜', title: 'Front Products Gallery', sub: '5-Photo Cards + Quick Inspect Modal', detail: 'Builds featured front-page product cards with 5 interactive angles, verified specs, and modal preview.' },
+                    { code: '06', icon: '🛒', title: 'Wire See More → Store', sub: 'Ecwid Clean-URL or Custom Script', detail: 'Connects every See More button directly to shop.html or inline store script with cleanUrls:true (zero #!).' },
+                    { code: '07', icon: '🔌', title: 'Multi-Page & WP Plugins', sub: 'Shop/Blog/About + Bundled Plugins', detail: 'Generates all menu pages plus WordPress theme, custom im-machinery-showcase plugin & plugin manifest.' },
+                    { code: '08', icon: '🗄️', title: 'SQL Database & QC Check', sub: 'schema.sql + Clean-URL & HTML Audit', detail: 'Generates database/schema.sql (+ wordpress_seed.sql), validates HTML/escaping, and writes .htaccess rules.' },
+                    { code: '09', icon: '✅', title: 'ZIP & File Manager Ready', sub: 'Code+DB .zip + Live Preview URL', detail: 'Packages full Code + SQL Database .zip and publishes live preview + interactive File Manager.' }
                 ]
             },
             blog: {
-                label: 'SEO Blog & Google Docs Pipeline',
+                label: 'SEO Blog & Google Docs Pipeline (9 Stages)',
                 icon: '📝',
                 accent: '#8b5cf6',
                 nodes: [
-                    { code: '01', icon: '📋', title: 'Topic & SKU Specs', sub: 'Idempotency Key + Verified Specs', detail: 'Validates webhook secret, computes SHA-256 idempotency key, and fetches verified machinery specs.' },
-                    { code: '02', icon: '✍️', title: 'Gemini Blog Writer', sub: 'H2s, Key Takeaways & FAQs', detail: 'Writes practical, hype-free contractor guide with H2 sections, bulleted specs, Key Takeaway callouts, Conclusion & FAQs.' },
-                    { code: '03', icon: '🖼️', title: '3 Image Prompts', sub: 'Hero SKU, Jobsite & Detail Shot', detail: 'Generates 3 structured product-attached image prompts and injects inline placeholders into Markdown & HTML.' },
-                    { code: '04', icon: '🛡️', title: 'Schema & Style QC', sub: 'Strict JSON & No Unsafe HTML', detail: 'Checks seo_title <=65 chars, >=4 H2 sections, Key Takeaway prefixes, 3 image slots, and zero <script> tags.' },
-                    { code: '05', icon: '📄', title: 'Google Docs & Drive', sub: 'Single Doc or Multi-Tab Batch', detail: 'Archives blog + 3 image prompts appendix into Google Drive folder / multi-tab Google Doc before publishing.' },
-                    { code: '06', icon: '✅', title: 'Draft Ready to Publish', sub: 'Review Queue & WP Draft Adapter', detail: 'Creates human review draft (.docx / Doc viewer) ready for draft-first WordPress or Git PR publishing.' }
+                    { code: '01', icon: '🔑', title: 'Topic & Idempotency', sub: 'SHA-256 Key + Deduplication', detail: 'Validates webhook secret and generates deterministic idempotency key to prevent duplicate Docs/drafts.' },
+                    { code: '02', icon: '⚙️', title: 'Fetch Verified SKU Specs', sub: 'Load Catalog Model Data', detail: 'Pulls verified operating weight, engine, and attachments so AI never invents technical claims.' },
+                    { code: '03', icon: '✍️', title: 'Contractor H2 Sections', sub: 'Practical Prose + Bulleted Specs', detail: 'Writes field-tested contractor guide matching the Stone Crusher editorial style with zero hype.' },
+                    { code: '04', icon: '📌', title: 'Key Takeaways & FAQs', sub: 'Callouts, Conclusion & 4-6 Q&As', detail: 'Adds Key Takeaway: callouts in every section, Conclusion summary, and practical FAQ answers.' },
+                    { code: '05', icon: '🖼️', title: '3 Product Image Prompts', sub: 'Hero SKU, Jobsite & Detail Shot', detail: 'Generates 3 exact product-attached image prompts and injects inline [[IMAGE_*]] placeholders.' },
+                    { code: '06', icon: '🛡️', title: 'Strict JSON & HTML QC', sub: 'Schema Check + No Unsafe Script', detail: 'Validates against blog-with-images.schema.json, title <=65 chars, meta 80-160 chars, and clean HTML.' },
+                    { code: '07', icon: '📄', title: 'Google Docs & Drive', sub: 'Single Doc or Multi-Tab Batch', detail: 'Archives formatted blog + 3 image prompts appendix into Google Drive folder / multi-tab Google Doc.' },
+                    { code: '08', icon: '🌐', title: 'WordPress Draft Adapter', sub: 'Upload Media + Status: Draft First', detail: 'Prepares WordPress REST draft post with featured/inline media (never auto-publishes without review).' },
+                    { code: '09', icon: '✅', title: 'Review Queue & .docx', sub: 'Human Approve / Edit Ready', detail: 'Delivers formatted Doc viewer + downloadable .docx to Digital AI Hub Review Queue.' }
                 ]
             },
             smm: {
-                label: '7-Channel Social Hub (19:00 ICT)',
+                label: '7-Channel Social Hub · 19:00 ICT (9 Stages)',
                 icon: '📣',
                 accent: '#ec4899',
                 nodes: [
-                    { code: '01', icon: '🕖', title: '19:00 ICT Trigger', sub: 'Asia/Phnom_Penh + Campaign SKU', detail: 'Pins schedule strictly to 19:00 UTC+7 and loads modular enabled-channel API list (zero browser macros).' },
-                    { code: '02', icon: '✨', title: 'Gemini 7-Ch Fan-Out', sub: 'FB, IG, X, Pin, YT, TikTok, Tumblr', detail: 'Generates tailored hooks, captions, hashtags, CTAs, and media prompts across all 7 social channels.' },
-                    { code: '03', icon: '🔀', title: 'Modular API Router', sub: 'Configured API vs Manual Pack', detail: 'Separates API/scheduler-ready channels from uncovered channels under strict no-macro policy.' },
-                    { code: '04', icon: '📡', title: 'API / Scheduler Post', sub: 'Schedule Configured Channels', detail: 'Schedules configured channels at 19:00 Asia/Phnom_Penh with idempotency header.' },
-                    { code: '05', icon: '💬', title: 'Telegram & Slack Pack', sub: 'Ready-to-Post Captions + Drive', detail: 'Delivers clean Ready-to-Post pack with caption, hashtags, Drive asset link, and media prompt for uncovered channels.' },
-                    { code: '06', icon: '✅', title: 'Calendar Logged', sub: 'Review Queue & AI Events', detail: 'Records execution tokens, latency, and review draft in Digital AI Hub.' }
+                    { code: '01', icon: '🕖', title: '19:00 ICT Trigger', sub: 'Asia/Phnom_Penh (UTC+7)', detail: 'Fires at 19:00 Cambodia time or via webhook with deterministic daily idempotency key.' },
+                    { code: '02', icon: '📦', title: 'Load SKU & Drive Links', sub: 'Product Context + Asset Folder', detail: 'Attaches product SKU, blog CTA link, Google Doc link, and Google Drive media folder.' },
+                    { code: '03', icon: '✨', title: 'Gemini 7-Ch Fan-Out', sub: 'FB, IG, X, Pin, YT, TikTok, Tumblr', detail: 'Generates tailored hooks, captions, hashtags, formats, and media prompts across all 7 platforms.' },
+                    { code: '04', icon: '🔒', title: 'No-Macro Policy Gate', sub: 'Zero Browser / OS Login Macros', detail: 'Hard-enforces allow_browser_macro:false and validates strict social-fanout.schema.json.' },
+                    { code: '05', icon: '🔀', title: 'Modular Channel Router', sub: 'API-Enabled vs Ready-to-Post', detail: 'Checks IM_SOCIAL_ENABLED_CHANNELS to split configured APIs from manual Ready-to-Post channels.' },
+                    { code: '06', icon: '📡', title: 'API / Scheduler Dispatch', sub: 'Schedule Configured Channels', detail: 'Schedules configured channels for 19:00 +07:00 via official API or scheduler with idempotency header.' },
+                    { code: '07', icon: '✈️', title: 'Telegram Ready Pack', sub: 'Caption + Hashtags + Drive Link', detail: 'Sends clean copy-paste Ready-to-Post pack to Telegram for every uncovered channel.' },
+                    { code: '08', icon: '💬', title: 'Slack Ready Pack', sub: 'Team Channel Backup Delivery', detail: 'Mirrors Ready-to-Post social pack to Slack channel with Drive asset links.' },
+                    { code: '09', icon: '✅', title: 'Logged & Audited', sub: 'AI Events + Review Queue', detail: 'Logs token usage, latency, and saves 7-platform calendar draft in Digital AI Hub.' }
                 ]
             },
             qc: {
-                label: 'Website & Ecwid QC Checker',
+                label: 'Website & Ecwid QC Checker (6 Stages)',
                 icon: '🔍',
                 accent: '#10b981',
                 nodes: [
-                    { code: '01', icon: '🔗', title: 'Validate Target URL', sub: 'Check http(s) Live Domain', detail: 'Validates live target website URL and initializes latency stopwatch.' },
-                    { code: '02', icon: '🌐', title: 'Fetch Live HTML', sub: 'HTTP 200 Status & Body', detail: 'Requests live storefront HTML and verifies fast HTTP 200 response.' },
-                    { code: '03', icon: '🔎', title: 'SEO & Content Audit', sub: 'Title, Meta & No Lorem Ipsum', detail: 'Audits <title>, meta description presence, and flags placeholder Lorem Ipsum copy.' },
-                    { code: '04', icon: '🛒', title: 'Ecwid Clean-URL Check', sub: 'Detect Storefront & Zero #!', detail: 'Confirms Ecwid storefront script is loaded and flags any #! hashbang URLs.' },
-                    { code: '05', icon: '✅', title: 'QC Verdict Logged', sub: 'PASS or [QC FIX] Task', detail: 'Creates PASS confirmation or actionable [QC FIX Website] review task.' }
+                    { code: '01', icon: '🔗', title: 'Validate Target URL', sub: 'Verify Live http(s) Endpoint', detail: 'Validates live target website URL and starts latency timer.' },
+                    { code: '02', icon: '🌐', title: 'Fetch Live HTML', sub: 'HTTP 200 Status & Speed', detail: 'Downloads rendered storefront HTML and checks HTTP 200 availability.' },
+                    { code: '03', icon: '🏷️', title: 'SEO Meta Audit', sub: 'Title Tag & Meta Description', detail: 'Confirms <title> and meta description meet SEO length standards.' },
+                    { code: '04', icon: '🧹', title: 'Placeholder Scan', sub: 'Detect Lorem Ipsum / Broken Copy', detail: 'Flags any leftover placeholder text or broken markup.' },
+                    { code: '05', icon: '🛒', title: 'Ecwid Clean-URL Check', sub: 'Detect Storefront & Zero #!', detail: 'Checks Ecwid storefront script presence and ensures zero #! hashbang URLs.' },
+                    { code: '06', icon: '✅', title: 'QC Verdict Logged', sub: 'PASS or [QC FIX] Task', detail: 'Records PASS status or creates actionable [QC FIX Website] review card.' }
                 ]
             },
             creative: {
-                label: 'Graphic & Video Creative Brief',
+                label: 'Graphic & Video Creative Brief (6 Stages)',
                 icon: '🎨',
                 accent: '#f59e0b',
                 nodes: [
-                    { code: '01', icon: '🚜', title: 'Model / Store Brief', sub: 'SKU & eBay Store Target', detail: 'Receives machine model or store renovation brief.' },
-                    { code: '02', icon: '✨', title: 'Gemini Creative AI', sub: 'Banners + 15s Vertical Script', detail: 'Produces poster headlines, 4 callouts, store banner direction, and 5-shot vertical video script.' },
-                    { code: '03', icon: '✂️', title: 'Split Team Tasks', sub: 'Graphic Pack + Video Shot List', detail: 'Splits deliverables cleanly into separate Graphic and Video team cards.' },
-                    { code: '04', icon: '✅', title: 'Ready in Queue', sub: 'Logged to Digital AI Hub', detail: 'Saves brief document (.docx) and notifies squad leads.' }
+                    { code: '01', icon: '🚜', title: 'Model / Store Input', sub: 'Machine SKU & Brand Target', detail: 'Receives machine model or storefront renovation brief.' },
+                    { code: '02', icon: '✨', title: 'Gemini Creative AI', sub: 'Banner Headlines & Callouts', detail: 'Generates poster headlines, 4 feature callouts, and color direction.' },
+                    { code: '03', icon: '🎬', title: '15s Vertical Video Script', sub: '3s Hook + 5-Shot Reels List', detail: 'Writes 3-second hook, 5 camera shots, and contractor voiceover script.' },
+                    { code: '04', icon: '🖼️', title: 'Store Renovation Pack', sub: 'Logo, Banner & Video Concept', detail: 'Produces cohesive store banner copy and visual refresh specs.' },
+                    { code: '05', icon: '✂️', title: 'Split Squad Deliverables', sub: 'Graphic Card + Video Card', detail: 'Separates deliverables cleanly for Graphic Design and Video Production.' },
+                    { code: '06', icon: '✅', title: 'Ready in Queue', sub: 'Download .docx & Assign', detail: 'Saves brief to Digital AI Hub and logs AI execution metrics.' }
                 ]
             },
             product: {
-                label: 'Product Content & Listing Pipeline',
+                label: 'Product Content & Listing Pipeline (6 Stages)',
                 icon: '📦',
                 accent: '#3b82f6',
                 nodes: [
-                    { code: '01', icon: '⚙️', title: 'Product Specs Input', sub: 'Verified Model & Images', detail: 'Loads verified weight, engine power, category, and server-hosted photos.' },
-                    { code: '02', icon: '✨', title: 'Gemini Listing Copy', sub: '≤80-Char Title, 5 Bullets, HTML', detail: 'Drafts SEO-optimized marketplace title, bullet points, and clean HTML description.' },
-                    { code: '03', icon: '🛡️', title: 'Compliance & Spec QC', sub: 'No Invented Numbers / Scripts', detail: 'Verifies title length <=80 chars, no banned claims, and zero unsafe HTML.' },
-                    { code: '04', icon: '✅', title: 'Squad Tasks Ready', sub: 'Listing, Graphic, Video, Content', detail: 'Dispatches tasks and saves listing draft for cross-squad human review.' }
+                    { code: '01', icon: '⚙️', title: 'Fetch Product Specs', sub: 'Verified Weight, HP & Images', detail: 'Loads verified specs and server-hosted photos from product catalog.' },
+                    { code: '02', icon: '✨', title: 'Gemini Listing Copy', sub: '≤80-Char Title + 5 Bullets', detail: 'Generates SEO marketplace title, 5 benefit bullets, and clean HTML.' },
+                    { code: '03', icon: '🔑', title: 'Keyword Optimization', sub: 'eBay, Amazon & Storefront SEO', detail: 'Injects buyer search terms without stuffing or unsupported claims.' },
+                    { code: '04', icon: '🛡️', title: 'Compliance & Spec QC', sub: 'No Invented Numbers / Scripts', detail: 'Verifies title <=80 chars, zero banned phrases, and clean HTML.' },
+                    { code: '05', icon: '📋', title: 'Create 4 Squad Tasks', sub: 'Listing, Graphic, Video, Content', detail: 'Creates parallel tasks across Digital Media production squads.' },
+                    { code: '06', icon: '✅', title: 'Cross-Squad QC Ready', sub: 'Team A ↔ Team B Approval', detail: 'Queues listing draft for maker != checker human sign-off.' }
                 ]
             }
+        },
+
+        toggleRunsRail() {
+            this.showRunsRail = !this.showRunsRail;
+            localStorage.setItem('im-monitor-runs-rail', this.showRunsRail ? '1' : '0');
+        },
+
+        toggleWaterFlow() {
+            this.waterFlowOn = !this.waterFlowOn;
+            localStorage.setItem('im-monitor-water-flow', this.waterFlowOn ? '1' : '0');
         },
 
         async fetchStatus() {
@@ -222,20 +257,19 @@
             return this.blueprints[this.activeBlueprintKey()] || this.blueprints.website;
         },
 
-        row1Nodes() {
+        nodeRows() {
             const nodes = this.activeBlueprint().nodes;
-            return nodes.length > 4 ? nodes.slice(0, 3) : nodes;
-        },
-
-        row2Nodes() {
-            const nodes = this.activeBlueprint().nodes;
-            return nodes.length > 4 ? nodes.slice(3) : [];
+            const rows = [];
+            for (let i = 0; i < nodes.length; i += 3) {
+                rows.push({ startIndex: i, items: nodes.slice(i, i + 3) });
+            }
+            return rows;
         },
 
         overallPercent() {
             const total = this.activeBlueprint().nodes.length;
             if (this.replaying) {
-                return Math.min(100, Math.round(((this.replayStep - 0.35) / total) * 100));
+                return Math.min(100, Math.round(((this.replayStep - 0.25) / total) * 100));
             }
             const r = this.activeRun();
             if (!r) return 0;
@@ -267,16 +301,14 @@
 
         nodePercent(idx) {
             const st = this.nodeState(idx);
-            if (st === 'done') return 100;
-            if (st === 'failed') return 100;
+            if (st === 'done' || st === 'failed') return 100;
             if (st === 'pending') return 0;
-            if (this.replaying) return 65;
+            if (this.replaying) return 70;
             const r = this.activeRun();
             if (!r) return 0;
             const total = this.activeBlueprint().nodes.length;
             const slice = 100 / total;
-            const within = Math.max(15, Math.min(94, Math.round((((r.progress || 0) - idx * slice) / slice) * 100)));
-            return within;
+            return Math.max(18, Math.min(95, Math.round((((r.progress || 0) - idx * slice) / slice) * 100)));
         },
 
         edgeState(leftIdx, rightIdx) {
@@ -313,7 +345,7 @@
                 } else {
                     this.stopReplay();
                 }
-            }, 900);
+            }, 850);
         },
 
         stopReplay() {
@@ -344,18 +376,16 @@
      :class="fullscreen ? 'fixed inset-0 z-[95] rounded-none border-0' : 'rounded-2xl border border-slate-800 h-[calc(100dvh-88px)] min-h-[720px]'"
      class="im-canvas-bg text-white shadow-2xl flex flex-col overflow-hidden transition-all duration-200">
 
-    <!-- ===================================================================== -->
-    <!-- 1. TOP MISSION CONTROL BAR (Live Status + KPIs + Controls INSIDE Canvas) -->
-    <!-- ===================================================================== -->
+    <!-- 1. TOP MISSION CONTROL BAR -->
     <div class="shrink-0 px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3"
-         style="background:rgba(7,11,22,0.88);backdrop-filter:blur(12px);">
+         style="background:rgba(6,10,20,0.9);backdrop-filter:blur(12px);">
         <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0"
                  :style="'background:' + activeBlueprint().accent + '28;border:1px solid ' + activeBlueprint().accent + '75;'"
                  x-text="activeBlueprint().icon">🌐</div>
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                    <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-white" x-text="activeBlueprint().label">Website Building Pipeline</h2>
+                    <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-white" x-text="activeBlueprint().label">Website Building Pipeline (9 Stages)</h2>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:rgba(255,255,255,0.1);color:#cbd5e1;">Asia/Phnom_Penh · 19:00</span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black"
                           :style="runningCount > 0 ? 'background:rgba(245,158,11,0.2);color:#fcd34d;border:1px solid rgba(245,158,11,0.45);' : 'background:rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(16,185,129,0.4);'">
@@ -369,31 +399,33 @@
                     <span>Running: <strong class="text-amber-300" x-text="runningCount">0</strong></span>
                     <span>· Done Today: <strong class="text-emerald-300" x-text="doneToday">0</strong></span>
                     <span>· QC Flags: <strong class="text-rose-300" x-text="failedToday">0</strong></span>
-                    <span>· Review Queue: <a href="{{ route('n8n.digital', ['tab' => 'queue']) }}" class="text-sky-300 hover:underline font-bold" x-text="pendingDrafts">0</a></span>
+                    <span>· Queue: <a href="{{ route('n8n.digital', ['tab' => 'queue']) }}" class="text-sky-300 hover:underline font-bold" x-text="pendingDrafts">0</a></span>
                 </div>
             </div>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" @click="showRunsRail = !showRunsRail"
-                    style="background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.14);"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer hover:bg-white/15 transition">
-                <span x-text="showRunsRail ? '◧ Hide Runs' : '◧ Show Runs'"></span>
+            <!-- Toggle Runs Panel ON/OFF -->
+            <button type="button" @click="toggleRunsRail()"
+                    :style="showRunsRail ? 'background:rgba(56,189,248,0.2);color:#7dd3fc;border:1px solid rgba(56,189,248,0.45);' : 'background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.14);'"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition">
+                <span x-text="showRunsRail ? '◧ Runs List: ON' : '◧ Runs List: OFF (' + filteredRuns().length + ')'"></span>
+            </button>
+            <!-- Toggle Water-Flow Cable Animation ON/OFF -->
+            <button type="button" @click="toggleWaterFlow()"
+                    :style="waterFlowOn ? 'background:rgba(6,182,212,0.22);color:#67e8f9;border:1px solid rgba(34,211,238,0.45);' : 'background:rgba(255,255,255,0.08);color:#94a3b8;border:1px solid rgba(255,255,255,0.14);'"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition">
+                <span x-text="waterFlowOn ? '💧 Water Flow: ON' : '💧 Water Flow: OFF'"></span>
             </button>
             <button type="button" @click="replaying ? stopReplay() : startReplay()"
                     style="background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(245,158,11,0.4);"
-                    class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer hover:opacity-90 transition">
-                <span x-text="replaying ? '⏹ Stop Animation' : '▶ Animate Steps'"></span>
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                <span x-text="replaying ? '⏹ Stop Replay' : '▶ Animate Steps'"></span>
             </button>
             <button type="button" @click="autoRefresh = !autoRefresh"
                     style="background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.14);"
                     class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
                 <span x-text="autoRefresh ? '⏸ Pause' : '▶ Live'"></span>
-            </button>
-            <button type="button" @click="fetchStatus()"
-                    style="background:rgba(255,255,255,0.08);color:#e2e8f0;border:1px solid rgba(255,255,255,0.14);"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
-                <span x-text="loading ? '↻...' : '↻ Sync'"></span>
             </button>
             <button type="button" @click="fullscreen = !fullscreen"
                     style="background:linear-gradient(135deg,#ff6d5a,#ea4b71);color:#fff;border:0;"
@@ -403,9 +435,7 @@
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- 2. ALL FILTERS BAR (Workflow Types + Status + Search — ALL INSIDE!)   -->
-    <!-- ===================================================================== -->
+    <!-- 2. ALL FILTERS BAR INSIDE CANVAS -->
     <div class="shrink-0 px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5"
          style="background:rgba(15,23,42,0.72);">
         <div class="flex flex-wrap items-center gap-1.5">
@@ -421,7 +451,7 @@
                 <button type="button"
                         @click="selectWorkflowFilter('{{ $wf['key'] }}')"
                         :style="workflowFilter === '{{ $wf['key'] }}'
-                            ? 'background:linear-gradient(135deg,#ff6d5a,#ea4b71);color:#ffffff;border:1px solid transparent;box-shadow:0 4px 14px -3px rgba(234,75,113,0.55);'
+                            ? 'background:linear-gradient(135deg,#06b6d4,#2563eb);color:#ffffff;border:1px solid transparent;box-shadow:0 4px 14px -3px rgba(6,182,212,0.55);'
                             : 'background:rgba(255,255,255,0.06);color:#cbd5e1;border:1px solid rgba(255,255,255,0.1);'"
                         class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">
                     <span>{{ $wf['icon'] }}</span>
@@ -443,28 +473,33 @@
             </div>
             <input type="text" x-model="searchQuery" placeholder="Filter domain, topic, SKU..."
                    style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:#fff;"
-                   class="w-44 sm:w-52 rounded-lg px-2.5 py-1 text-xs placeholder-slate-400 focus:outline-none focus:border-rose-400">
+                   class="w-44 sm:w-52 rounded-lg px-2.5 py-1 text-xs placeholder-slate-400 focus:outline-none focus:border-cyan-400">
         </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- 3. MAIN FULL-SCREEN SPLIT BODY (Runs Sidebar + Spacious 2-Row Canvas) -->
-    <!-- ===================================================================== -->
+    <!-- 3. MAIN FULL-SCREEN SPLIT BODY (Optional Runs Drawer + Full-Width Long Liquid-Flow Canvas) -->
     <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
 
-        <!-- LEFT: Independently Scrollable Runs Rail (All Runs + % + Filter Matches) -->
+        <!-- LEFT: Collapsible / Hideable Runs Drawer (Default OFF for max canvas room; toggle ON/OFF anytime) -->
         <aside x-show="showRunsRail" x-cloak
-               class="w-full lg:w-[310px] xl:w-[330px] shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col max-h-[220px] lg:max-h-none"
-               style="background:rgba(9,14,28,0.82);">
+               x-transition:enter="transition ease-out duration-200"
+               x-transition:enter-start="opacity-0 -translate-x-4"
+               x-transition:enter-end="opacity-100 translate-x-0"
+               class="w-full lg:w-[300px] xl:w-[320px] shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col max-h-[220px] lg:max-h-none"
+               style="background:rgba(9,14,28,0.88);">
             <div class="shrink-0 px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] font-bold text-slate-300">
                 <span>Active &amp; Recent Runs (<span x-text="filteredRuns().length">0</span>)</span>
-                <a href="{{ $n8nStudioUrl }}/home/executions" target="_blank" rel="noopener" class="text-sky-300 hover:underline">Studio ↗</a>
+                <div class="flex items-center gap-2">
+                    <a href="{{ $n8nStudioUrl }}/home/executions" target="_blank" rel="noopener" class="text-sky-300 hover:underline">Studio ↗</a>
+                    <button type="button" @click="toggleRunsRail()" title="Hide Runs List"
+                            class="w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 text-slate-300 text-xs font-bold flex items-center justify-center cursor-pointer border-0">✕</button>
+                </div>
             </div>
             <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll divide-y divide-white/5">
                 <template x-for="run in filteredRuns()" :key="run.id">
                     <div @click="selectRun(run)"
                          :style="activeRun() && activeRun().id === run.id
-                            ? 'background:linear-gradient(90deg,rgba(244,63,94,0.18),rgba(244,63,94,0.03));border-left:3px solid #f43f5e;'
+                            ? 'background:linear-gradient(90deg,rgba(6,182,212,0.22),rgba(6,182,212,0.03));border-left:3px solid #22d3ee;'
                             : 'border-left:3px solid transparent;'"
                          class="px-3.5 py-3 hover:bg-white/5 transition cursor-pointer">
                         <div class="flex items-center justify-between gap-2 mb-1">
@@ -495,40 +530,39 @@
             </div>
         </aside>
 
-        <!-- RIGHT: Spacious Full-Screen Interactive Workflow Canvas + Overall Percentage HUD -->
+        <!-- RIGHT: Full-Width Long Serpentine Liquid-Flow Workflow Canvas -->
         <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
-            <!-- Overall Live Progress & Percentage HUD Bar inside the Canvas -->
-            <div class="shrink-0 px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-4"
+            <!-- Overall Progress & Percentage HUD Bar -->
+            <div class="shrink-0 px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-4"
                  style="background:rgba(15,23,42,0.58);">
                 <div class="flex items-center gap-4 min-w-0 flex-1">
-                    <!-- Big Percentage Readout -->
                     <div class="px-3.5 py-2 rounded-xl shrink-0 text-center"
                          :style="overallPercent() >= 100
                             ? 'background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);'
-                            : 'background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);'">
+                            : 'background:rgba(6,182,212,0.16);border:1px solid rgba(34,211,238,0.45);'">
                         <div class="text-xl sm:text-2xl font-black font-mono leading-none"
-                             :style="overallPercent() >= 100 ? 'color:#34d399;' : 'color:#fcd34d;'"
+                             :style="overallPercent() >= 100 ? 'color:#34d399;' : 'color:#67e8f9;'"
                              x-text="overallPercent() + '%'">0%</div>
-                        <div class="text-[9px] font-extrabold uppercase tracking-wider text-slate-300 mt-0.5">Progress</div>
+                        <div class="text-[9px] font-extrabold uppercase tracking-wider text-slate-300 mt-0.5">Overall</div>
                     </div>
 
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2 mb-1">
                             <div class="text-xs sm:text-sm font-extrabold text-white truncate">
                                 <span x-text="activeRun() ? activeRun().ref_id : activeBlueprint().label"></span>
-                                <span class="text-slate-400 font-normal text-xs ml-1.5" x-text="replaying ? '· Live Step Animation' : (activeRun() ? ('· ' + activeRun().stage) : '· Ready to launch')"></span>
+                                <span class="text-slate-400 font-normal text-xs ml-1.5" x-text="replaying ? '· Live Water-Flow Step Replay' : (activeRun() ? ('· ' + activeRun().stage) : '· Ready to launch')"></span>
                             </div>
                             <span class="text-xs font-mono text-slate-300 shrink-0" x-show="activeRun()" x-text="liveSeconds(activeRun()) + (activeRun()?.tokens ? ' · ' + Number(activeRun().tokens).toLocaleString() + ' tok' : '')"></span>
                         </div>
                         <div class="h-2.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,0.1);">
                             <div class="h-full rounded-full transition-all duration-500"
-                                 :class="(replaying || activeRun()?.running) ? 'im-bar-shimmer' : ''"
-                                 :style="'width:' + overallPercent() + '%;background-color:' + (activeRun()?.failed ? '#f43f5e' : (overallPercent() >= 100 ? '#10b981' : '#f59e0b'))"></div>
+                                 :class="waterFlowOn ? 'im-bar-shimmer' : ''"
+                                 :style="'width:' + overallPercent() + '%;background:linear-gradient(90deg,#06b6d4,#10b981);'"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Output Action Buttons for Active Run -->
+                <!-- Output Action Buttons -->
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <template x-if="activeRun() && activeRun().preview_url">
                         <a :href="activeRun().preview_url" target="_blank" rel="noopener" style="background:#059669;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md">🌐 Live Preview ↗</a>
@@ -545,213 +579,183 @@
                     <template x-if="activeRun() && activeRun().doc_url">
                         <a :href="activeRun().doc_url" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold">📄 View Doc ↗</a>
                     </template>
-                    <template x-if="activeRun() && activeRun().docx_url">
-                        <a :href="activeRun().docx_url" style="background:rgba(56,189,248,0.18);color:#bae6fd;border:1px solid rgba(56,189,248,0.35);text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold">⬇ .docx</a>
-                    </template>
                 </div>
             </div>
 
-            <!-- SPACIOUS 2-ROW INTERACTIVE WORKFLOW CANVAS (ALL 6 STEPS 100% VISIBLE, ZERO CUT-OFF!) -->
-            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-8 py-6 flex flex-col justify-center gap-4">
+            <!-- LONG MULTI-ROW LIQUID WATER-FLOW PIPELINE CANVAS -->
+            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-8 py-6 space-y-2">
+                <!-- Shared SVG Water Gradients -->
+                <svg class="w-0 h-0 absolute" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="imWaterDone" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#06b6d4"/>
+                            <stop offset="50%" stop-color="#34d399"/>
+                            <stop offset="100%" stop-color="#22d3ee"/>
+                        </linearGradient>
+                        <linearGradient id="imWaterActive" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="50%" stop-color="#f59e0b"/>
+                            <stop offset="100%" stop-color="#fde047"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
 
-                <!-- ROW 1: Steps 01 -> 02 -> 03 (or 01..04 for 4-step workflows) -->
-                <div class="grid gap-4 items-center"
-                     :style="row1Nodes().length === 4 ? 'grid-template-columns: 1fr 48px 1fr 48px 1fr 48px 1fr;' : 'grid-template-columns: 1fr 64px 1fr 64px 1fr;'">
-                    <template x-for="(node, i) in row1Nodes()" :key="activeBlueprintKey() + '-r1-' + i">
-                        <div class="contents">
-                            <!-- Node Card -->
-                            <div @click="selectedNodeIdx = (selectedNodeIdx === i ? null : i)"
-                                 :class="[nodeState(i) === 'active' ? 'im-node-active' : '', selectedNodeIdx === i ? 'ring-2 ring-sky-400' : '']"
-                                 :style="nodeState(i) === 'done'
-                                    ? 'background:linear-gradient(155deg,rgba(16,185,129,0.18),rgba(15,23,42,0.92));border:1.5px solid rgba(16,185,129,0.7);'
-                                    : (nodeState(i) === 'active'
-                                        ? 'background:linear-gradient(155deg,rgba(245,158,11,0.24),rgba(15,23,42,0.95));border:1.5px solid #f59e0b;'
-                                        : (nodeState(i) === 'failed'
-                                            ? 'background:linear-gradient(155deg,rgba(244,63,94,0.24),rgba(15,23,42,0.95));border:1.5px solid #f43f5e;'
-                                            : 'background:rgba(15,23,42,0.78);border:1.5px solid rgba(148,163,184,0.22);opacity:0.75;'))"
-                                 class="relative rounded-2xl p-4 sm:p-5 transition-all duration-300 cursor-pointer hover:-translate-y-1">
-                                <!-- Left/Right Ports -->
-                                <span x-show="i > 0"
-                                      :style="nodeState(i) === 'done' ? 'background:#10b981;' : (nodeState(i) === 'active' ? 'background:#f59e0b;' : 'background:#475569;')"
-                                      style="position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:999px;border:2px solid #070b16;"></span>
-                                <span x-show="i < row1Nodes().length - 1"
-                                      :style="nodeState(i) === 'done' ? 'background:#10b981;' : (nodeState(i) === 'active' ? 'background:#f59e0b;' : 'background:#475569;')"
-                                      style="position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:999px;border:2px solid #070b16;"></span>
+                <template x-for="(row, rIdx) in nodeRows()" :key="activeBlueprintKey() + '-row-' + rIdx">
+                    <div>
+                        <!-- Row of 3 Nodes + Long Liquid Conduit Cables Between Them -->
+                        <div class="grid items-center gap-0" style="grid-template-columns: 1fr 84px 1fr 84px 1fr;">
+                            <template x-for="(node, cIdx) in row.items" :key="activeBlueprintKey() + '-n-' + (row.startIndex + cIdx)">
+                                <div class="contents" x-data="{ get idx() { return row.startIndex + cIdx; } }">
+                                    <!-- Step Box -->
+                                    <div @click="selectedNodeIdx = (selectedNodeIdx === idx ? null : idx)"
+                                         :class="[nodeState(idx) === 'active' ? 'im-node-active' : '', selectedNodeIdx === idx ? 'ring-2 ring-cyan-400' : '']"
+                                         :style="nodeState(idx) === 'done'
+                                            ? 'background:linear-gradient(155deg,rgba(6,182,212,0.16),rgba(16,185,129,0.12),rgba(15,23,42,0.94));border:1.5px solid rgba(52,211,153,0.7);'
+                                            : (nodeState(idx) === 'active'
+                                                ? 'background:linear-gradient(155deg,rgba(56,189,248,0.22),rgba(245,158,11,0.2),rgba(15,23,42,0.96));border:1.5px solid #38bdf8;'
+                                                : (nodeState(idx) === 'failed'
+                                                    ? 'background:linear-gradient(155deg,rgba(244,63,94,0.24),rgba(15,23,42,0.95));border:1.5px solid #f43f5e;'
+                                                    : 'background:rgba(15,23,42,0.78);border:1.5px solid rgba(148,163,184,0.22);opacity:0.75;'))"
+                                         class="relative rounded-2xl p-4 transition-all duration-300 cursor-pointer hover:-translate-y-0.5">
 
-                                <div class="flex items-center justify-between gap-2 mb-2.5">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-xl leading-none" x-text="node.icon"></span>
-                                        <span class="font-mono text-[11px] font-bold text-slate-400" x-text="'STEP ' + node.code"></span>
+                                        <!-- Cable Nozzle Ports -->
+                                        <span x-show="cIdx > 0"
+                                              :style="nodeState(idx) === 'done' ? 'background:#22d3ee;' : (nodeState(idx) === 'active' ? 'background:#fbbf24;' : 'background:#475569;')"
+                                              style="position:absolute;left:-7px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:999px;border:2.5px solid #060a14;"></span>
+                                        <span x-show="cIdx < row.items.length - 1"
+                                              :style="nodeState(idx) === 'done' ? 'background:#22d3ee;' : (nodeState(idx) === 'active' ? 'background:#fbbf24;' : 'background:#475569;')"
+                                              style="position:absolute;right:-7px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:999px;border:2.5px solid #060a14;"></span>
+
+                                        <div class="flex items-center justify-between gap-2 mb-2">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-lg leading-none" x-text="node.icon"></span>
+                                                <span class="font-mono text-[10.5px] font-bold text-slate-400" x-text="'STEP ' + node.code"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-mono text-[11px] font-black"
+                                                      :style="nodeState(idx) === 'done' ? 'color:#67e8f9;' : (nodeState(idx) === 'active' ? 'color:#fcd34d;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
+                                                      x-text="nodePercent(idx) + '%'"></span>
+                                                <span x-show="nodeState(idx) === 'done'" style="background:#10b981;color:#052e16;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✓</span>
+                                                <span x-show="nodeState(idx) === 'active'" class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:rgba(56,189,248,0.25);color:#7dd3fc;">
+                                                    <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                                                </span>
+                                                <span x-show="nodeState(idx) === 'failed'" style="background:#f43f5e;color:#fff;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✕</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="text-sm font-extrabold text-white leading-snug" x-text="node.title"></div>
+                                        <div class="text-[11.5px] text-slate-300 mt-0.5 leading-snug" x-text="node.sub"></div>
+
+                                        <div class="mt-2.5 pt-2 border-t border-white/10">
+                                            <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.1);">
+                                                <div class="h-full rounded-full transition-all duration-500"
+                                                     :class="(nodeState(idx) === 'active' && waterFlowOn) ? 'im-bar-shimmer' : ''"
+                                                     :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? 'linear-gradient(90deg,#06b6d4,#10b981)' : (nodeState(idx) === 'failed' ? '#f43f5e' : 'linear-gradient(90deg,#38bdf8,#f59e0b)'))"></div>
+                                            </div>
+                                            <div class="flex items-center justify-between text-[10px] font-bold">
+                                                <span :style="nodeState(idx) === 'done' ? 'color:#34d399;' : (nodeState(idx) === 'active' ? 'color:#7dd3fc;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
+                                                      x-text="nodeState(idx) === 'done' ? 'Completed' : (nodeState(idx) === 'active' ? 'Water Flowing · Working...' : (nodeState(idx) === 'failed' ? 'QC Flagged' : 'Waiting'))"></span>
+                                                <span class="font-mono text-slate-400" x-show="nodeState(idx) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="font-mono text-[11px] font-black"
-                                              :style="nodeState(i) === 'done' ? 'color:#34d399;' : (nodeState(i) === 'active' ? 'color:#fcd34d;' : (nodeState(i) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                              x-text="nodePercent(i) + '%'"></span>
-                                        <span x-show="nodeState(i) === 'done'" style="background:#10b981;color:#052e16;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✓</span>
-                                        <span x-show="nodeState(i) === 'active'" class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:rgba(245,158,11,0.25);color:#fbbf24;">
-                                            <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                                        </span>
-                                        <span x-show="nodeState(i) === 'failed'" style="background:#f43f5e;color:#fff;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✕</span>
+
+                                    <!-- HORIZONTAL LIQUID WATER-FLOW PIPE CABLE (Box to Box!) -->
+                                    <div x-show="cIdx < row.items.length - 1" class="flex items-center">
+                                        <svg class="w-full h-12 overflow-visible" viewBox="0 0 100 44" preserveAspectRatio="none">
+                                            <!-- Outer Glass Cable Conduit -->
+                                            <path d="M 0 22 L 100 22" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10" stroke-linecap="round"/>
+                                            <path d="M 0 22 L 100 22" fill="none" stroke="#0b1326" stroke-width="6.5" stroke-linecap="round"/>
+                                            <!-- Inner Flowing Water Stream -->
+                                            <path x-show="edgeState(idx, idx + 1) !== 'pending'"
+                                                  d="M 0 22 L 100 22" fill="none"
+                                                  :stroke="edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : (edgeState(idx, idx + 1) === 'active' ? 'url(#imWaterActive)' : 'url(#imWaterDone)')"
+                                                  stroke-width="4.5" stroke-linecap="round"
+                                                  :class="waterFlowOn ? (edgeState(idx, idx + 1) === 'active' ? 'im-water-surge' : 'im-water-stream') : ''"/>
+                                            <!-- 3 Staggered Gliding Water Droplets Inside the Cable -->
+                                            <template x-if="waterFlowOn && (edgeState(idx, idx + 1) === 'done' || edgeState(idx, idx + 1) === 'active')">
+                                                <g>
+                                                    <circle r="3.6" :fill="edgeState(idx, idx + 1) === 'active' ? '#fde047' : '#a5f3fc'" filter="drop-shadow(0 0 5px #22d3ee)">
+                                                        <animateMotion :dur="edgeState(idx, idx + 1) === 'active' ? '0.75s' : '1.45s'" repeatCount="indefinite" path="M 0 22 L 96 22" />
+                                                    </circle>
+                                                    <circle r="2.8" :fill="edgeState(idx, idx + 1) === 'active' ? '#7dd3fc' : '#6ee7b7'">
+                                                        <animateMotion :dur="edgeState(idx, idx + 1) === 'active' ? '0.75s' : '1.45s'" begin="0.45s" repeatCount="indefinite" path="M 0 22 L 96 22" />
+                                                    </circle>
+                                                </g>
+                                            </template>
+                                            <!-- Arrow Tip -->
+                                            <polygon points="91,15 100,22 91,29"
+                                                     :fill="edgeState(idx, idx + 1) === 'done' ? '#22d3ee' : (edgeState(idx, idx + 1) === 'active' ? '#fbbf24' : (edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.38)'))"/>
+                                        </svg>
                                     </div>
                                 </div>
-
-                                <div class="text-sm font-extrabold text-white" x-text="node.title"></div>
-                                <div class="text-xs text-slate-300 mt-1 leading-relaxed" x-text="node.sub"></div>
-
-                                <div class="mt-3 pt-2.5 border-t border-white/10">
-                                    <div class="h-1.5 rounded-full overflow-hidden mb-1.5" style="background:rgba(255,255,255,0.1);">
-                                        <div class="h-full rounded-full transition-all duration-500"
-                                             :class="nodeState(i) === 'active' ? 'im-bar-shimmer' : ''"
-                                             :style="'width:' + nodePercent(i) + '%;background-color:' + (nodeState(i) === 'done' ? '#10b981' : (nodeState(i) === 'failed' ? '#f43f5e' : '#f59e0b'))"></div>
-                                    </div>
-                                    <div class="flex items-center justify-between text-[10.5px] font-bold">
-                                        <span :style="nodeState(i) === 'done' ? 'color:#34d399;' : (nodeState(i) === 'active' ? 'color:#fcd34d;' : (nodeState(i) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                              x-text="nodeState(i) === 'done' ? 'Completed' : (nodeState(i) === 'active' ? 'Working now...' : (nodeState(i) === 'failed' ? 'QC Flagged' : 'Waiting'))"></span>
-                                        <span class="font-mono text-slate-400" x-show="nodeState(i) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Animated Horizontal Wire between Row 1 Nodes -->
-                            <div x-show="i < row1Nodes().length - 1" class="flex items-center">
-                                <svg class="w-full h-10 overflow-visible" viewBox="0 0 80 40" preserveAspectRatio="none">
-                                    <path d="M 0 20 C 26 20, 54 20, 80 20" fill="none"
-                                          :stroke="edgeState(i, i + 1) === 'done' ? '#10b981' : (edgeState(i, i + 1) === 'active' ? '#f59e0b' : (edgeState(i, i + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.3)'))"
-                                          :stroke-width="edgeState(i, i + 1) === 'pending' ? '2' : '3'"
-                                          :class="edgeState(i, i + 1) === 'active' ? 'im-flow-dash' : ''"/>
-                                    <circle x-show="edgeState(i, i + 1) === 'active'" r="4.5" fill="#fcd34d" filter="drop-shadow(0 0 6px #f59e0b)">
-                                        <animateMotion dur="0.95s" repeatCount="indefinite" path="M 0 20 C 26 20, 54 20, 80 20" />
-                                    </circle>
-                                    <polygon points="73,14 80,20 73,26"
-                                             :fill="edgeState(i, i + 1) === 'done' ? '#10b981' : (edgeState(i, i + 1) === 'active' ? '#f59e0b' : (edgeState(i, i + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.45)'))"/>
-                                </svg>
-                            </div>
+                            </template>
                         </div>
-                    </template>
-                </div>
 
-                <!-- VERTICAL BRIDGE CONNECTOR (Row 1 Step 03 -> Row 2 Step 04) -->
-                <div x-show="row2Nodes().length > 0" class="w-full h-10 flex items-center justify-center px-6">
-                    <svg class="w-full h-10 overflow-visible" viewBox="0 0 1000 44" preserveAspectRatio="none">
-                        <path d="M 840 0 C 840 24, 160 20, 160 44" fill="none"
-                              :stroke="edgeState(2, 3) === 'done' ? '#10b981' : (edgeState(2, 3) === 'active' ? '#f59e0b' : (edgeState(2, 3) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.28)'))"
-                              :stroke-width="edgeState(2, 3) === 'pending' ? '2' : '3'"
-                              :class="edgeState(2, 3) === 'active' ? 'im-flow-dash' : ''"/>
-                        <circle x-show="edgeState(2, 3) === 'active'" r="5" fill="#fcd34d" filter="drop-shadow(0 0 8px #f59e0b)">
-                            <animateMotion dur="1.3s" repeatCount="indefinite" path="M 840 0 C 840 24, 160 20, 160 44" />
-                        </circle>
-                        <polygon points="154,36 160,44 166,36"
-                                 :fill="edgeState(2, 3) === 'done' ? '#10b981' : (edgeState(2, 3) === 'active' ? '#f59e0b' : (edgeState(2, 3) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.45)'))"/>
-                    </svg>
-                </div>
-
-                <!-- ROW 2: Steps 04 -> 05 -> 06 (100% visible, zero horizontal cutoff!) -->
-                <div x-show="row2Nodes().length > 0"
-                     class="grid gap-4 items-center"
-                     :style="row2Nodes().length === 2 ? 'grid-template-columns: 1fr 64px 1fr;' : 'grid-template-columns: 1fr 64px 1fr 64px 1fr;'">
-                    <template x-for="(node, j) in row2Nodes()" :key="activeBlueprintKey() + '-r2-' + j">
-                        <div class="contents" x-data="{ get idx() { return j + 3; } }">
-                            <!-- Node Card -->
-                            <div @click="selectedNodeIdx = (selectedNodeIdx === idx ? null : idx)"
-                                 :class="[nodeState(idx) === 'active' ? 'im-node-active' : '', selectedNodeIdx === idx ? 'ring-2 ring-sky-400' : '']"
-                                 :style="nodeState(idx) === 'done'
-                                    ? 'background:linear-gradient(155deg,rgba(16,185,129,0.18),rgba(15,23,42,0.92));border:1.5px solid rgba(16,185,129,0.7);'
-                                    : (nodeState(idx) === 'active'
-                                        ? 'background:linear-gradient(155deg,rgba(245,158,11,0.24),rgba(15,23,42,0.95));border:1.5px solid #f59e0b;'
-                                        : (nodeState(idx) === 'failed'
-                                            ? 'background:linear-gradient(155deg,rgba(244,63,94,0.24),rgba(15,23,42,0.95));border:1.5px solid #f43f5e;'
-                                            : 'background:rgba(15,23,42,0.78);border:1.5px solid rgba(148,163,184,0.22);opacity:0.75;'))"
-                                 class="relative rounded-2xl p-4 sm:p-5 transition-all duration-300 cursor-pointer hover:-translate-y-1">
-                                <span x-show="j > 0"
-                                      :style="nodeState(idx) === 'done' ? 'background:#10b981;' : (nodeState(idx) === 'active' ? 'background:#f59e0b;' : 'background:#475569;')"
-                                      style="position:absolute;left:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:999px;border:2px solid #070b16;"></span>
-                                <span x-show="j < row2Nodes().length - 1"
-                                      :style="nodeState(idx) === 'done' ? 'background:#10b981;' : (nodeState(idx) === 'active' ? 'background:#f59e0b;' : 'background:#475569;')"
-                                      style="position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:999px;border:2px solid #070b16;"></span>
-
-                                <div class="flex items-center justify-between gap-2 mb-2.5">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-xl leading-none" x-text="node.icon"></span>
-                                        <span class="font-mono text-[11px] font-bold text-slate-400" x-text="'STEP ' + node.code"></span>
-                                    </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="font-mono text-[11px] font-black"
-                                              :style="nodeState(idx) === 'done' ? 'color:#34d399;' : (nodeState(idx) === 'active' ? 'color:#fcd34d;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                              x-text="nodePercent(idx) + '%'"></span>
-                                        <span x-show="nodeState(idx) === 'done'" style="background:#10b981;color:#052e16;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✓</span>
-                                        <span x-show="nodeState(idx) === 'active'" class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:rgba(245,158,11,0.25);color:#fbbf24;">
-                                            <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                                        </span>
-                                        <span x-show="nodeState(idx) === 'failed'" style="background:#f43f5e;color:#fff;" class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-black">✕</span>
-                                    </div>
-                                </div>
-
-                                <div class="text-sm font-extrabold text-white" x-text="node.title"></div>
-                                <div class="text-xs text-slate-300 mt-1 leading-relaxed" x-text="node.sub"></div>
-
-                                <div class="mt-3 pt-2.5 border-t border-white/10">
-                                    <div class="h-1.5 rounded-full overflow-hidden mb-1.5" style="background:rgba(255,255,255,0.1);">
-                                        <div class="h-full rounded-full transition-all duration-500"
-                                             :class="nodeState(idx) === 'active' ? 'im-bar-shimmer' : ''"
-                                             :style="'width:' + nodePercent(idx) + '%;background-color:' + (nodeState(idx) === 'done' ? '#10b981' : (nodeState(idx) === 'failed' ? '#f43f5e' : '#f59e0b'))"></div>
-                                    </div>
-                                    <div class="flex items-center justify-between text-[10.5px] font-bold">
-                                        <span :style="nodeState(idx) === 'done' ? 'color:#34d399;' : (nodeState(idx) === 'active' ? 'color:#fcd34d;' : (nodeState(idx) === 'failed' ? 'color:#fb7185;' : 'color:#64748b;'))"
-                                              x-text="nodeState(idx) === 'done' ? 'Completed' : (nodeState(idx) === 'active' ? 'Working now...' : (nodeState(idx) === 'failed' ? 'QC Flagged' : 'Waiting'))"></span>
-                                        <span class="font-mono text-slate-400" x-show="nodeState(idx) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Animated Horizontal Wire between Row 2 Nodes -->
-                            <div x-show="j < row2Nodes().length - 1" class="flex items-center">
-                                <svg class="w-full h-10 overflow-visible" viewBox="0 0 80 40" preserveAspectRatio="none">
-                                    <path d="M 0 20 C 26 20, 54 20, 80 20" fill="none"
-                                          :stroke="edgeState(idx, idx + 1) === 'done' ? '#10b981' : (edgeState(idx, idx + 1) === 'active' ? '#f59e0b' : (edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.3)'))"
-                                          :stroke-width="edgeState(idx, idx + 1) === 'pending' ? '2' : '3'"
-                                          :class="edgeState(idx, idx + 1) === 'active' ? 'im-flow-dash' : ''"/>
-                                    <circle x-show="edgeState(idx, idx + 1) === 'active'" r="4.5" fill="#fcd34d" filter="drop-shadow(0 0 6px #f59e0b)">
-                                        <animateMotion dur="0.95s" repeatCount="indefinite" path="M 0 20 C 26 20, 54 20, 80 20" />
-                                    </circle>
-                                    <polygon points="73,14 80,20 73,26"
-                                             :fill="edgeState(idx, idx + 1) === 'done' ? '#10b981' : (edgeState(idx, idx + 1) === 'active' ? '#f59e0b' : (edgeState(idx, idx + 1) === 'failed' ? '#f43f5e' : 'rgba(148,163,184,0.45)'))"/>
-                                </svg>
-                            </div>
+                        <!-- LONG CURVED WATER-FLOW CONDUIT BRIDGE BETWEEN ROWS (Row End -> Next Row Start!) -->
+                        <div x-show="rIdx < nodeRows().length - 1" class="w-full h-12 px-4">
+                            <svg class="w-full h-12 overflow-visible" viewBox="0 0 1000 52" preserveAspectRatio="none">
+                                <!-- Outer Conduit Pipe -->
+                                <path d="M 855 0 C 855 30, 145 22, 145 52" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10"/>
+                                <path d="M 855 0 C 855 30, 145 22, 145 52" fill="none" stroke="#0b1326" stroke-width="6.5"/>
+                                <!-- Flowing Water Core -->
+                                <path x-show="edgeState(row.startIndex + 2, row.startIndex + 3) !== 'pending'"
+                                      d="M 855 0 C 855 30, 145 22, 145 52" fill="none"
+                                      :stroke="edgeState(row.startIndex + 2, row.startIndex + 3) === 'failed' ? '#f43f5e' : (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? 'url(#imWaterActive)' : 'url(#imWaterDone)')"
+                                      stroke-width="4.5"
+                                      :class="waterFlowOn ? (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? 'im-water-surge' : 'im-water-stream') : ''"/>
+                                <!-- Flowing Water Droplets Along the Long Curved Pipe -->
+                                <template x-if="waterFlowOn && (edgeState(row.startIndex + 2, row.startIndex + 3) === 'done' || edgeState(row.startIndex + 2, row.startIndex + 3) === 'active')">
+                                    <g>
+                                        <circle r="4.5" :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#fde047' : '#a5f3fc'" filter="drop-shadow(0 0 7px #22d3ee)">
+                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
+                                        </circle>
+                                        <circle r="3.4" :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#7dd3fc' : '#6ee7b7'">
+                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" begin="0.7s" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
+                                        </circle>
+                                        <circle r="3" fill="#38bdf8">
+                                            <animateMotion :dur="edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '1.15s' : '2.1s'" begin="1.4s" repeatCount="indefinite" path="M 855 0 C 855 30, 145 22, 145 52" />
+                                        </circle>
+                                    </g>
+                                </template>
+                                <polygon points="138,43 145,52 152,43"
+                                         :fill="edgeState(row.startIndex + 2, row.startIndex + 3) === 'done' ? '#22d3ee' : (edgeState(row.startIndex + 2, row.startIndex + 3) === 'active' ? '#fbbf24' : 'rgba(148,163,184,0.4)')"/>
+                            </svg>
                         </div>
-                    </template>
-                </div>
+                    </div>
+                </template>
             </div>
 
-            <!-- ============================================================= -->
-            <!-- 4. BOTTOM INSPECTOR & 1-CLICK LAUNCHER DOCK (INSIDE CANVAS!)  -->
-            <!-- ============================================================= -->
+            <!-- 4. BOTTOM STEP INSPECTOR & 1-CLICK LAUNCHER DOCK -->
             <div class="shrink-0 px-4 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs"
-                 style="background:rgba(7,11,22,0.92);">
+                 style="background:rgba(6,10,20,0.94);">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0" style="background:rgba(6,182,212,0.2);color:#67e8f9;">
                         <span x-text="selectedNodeIdx !== null ? ('Step ' + activeBlueprint().nodes[selectedNodeIdx].code) : (launching ? 'Starting' : 'Inspector')"></span>
                     </span>
                     <span class="text-slate-300 truncate"
                           x-text="launching
-                            ? 'Launching workflow — watching live steps illuminate across the canvas...'
+                            ? 'Launching workflow — water-flow cables active across all 9 steps...'
                             : (selectedNodeIdx !== null
                                 ? (activeBlueprint().nodes[selectedNodeIdx].title + ': ' + activeBlueprint().nodes[selectedNodeIdx].detail)
-                                : 'Click any step node to inspect details, or pick any run on the left to load its live progress.')"></span>
+                                : 'Click any step box to inspect details, toggle Runs List ON/OFF top-right, or launch a live build.')"></span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'website'; startReplay()">
                         @csrf
                         <input type="hidden" name="action_type" value="website_build">
+                        <input type="hidden" name="stack" value="framework">
                         <input type="hidden" name="site_mode" value="ecommerce">
                         <input type="hidden" name="build_engine" value="gemini_fast">
-                        <button type="submit" style="background:linear-gradient(135deg,#ff6d5a,#ea4b71);color:#fff;border:0;" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer shadow-sm">⚡ Launch Full E-Com</button>
+                        <button type="submit" style="background:linear-gradient(135deg,#06b6d4,#2563eb);color:#fff;border:0;" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer shadow-sm">⚡ Launch Framework Site</button>
                     </form>
                     <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'website'; startReplay()">
                         @csrf
                         <input type="hidden" name="action_type" value="website_build">
-                        <input type="hidden" name="site_mode" value="landing">
+                        <input type="hidden" name="stack" value="wordpress">
+                        <input type="hidden" name="site_mode" value="ecommerce">
                         <input type="hidden" name="build_engine" value="gemini_fast">
-                        <button type="submit" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">🎯 Launch Landing</button>
+                        <button type="submit" style="background:rgba(59,130,246,0.2);color:#93c5fd;border:1px solid rgba(59,130,246,0.4);" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">🟦 Launch WP + Plugins</button>
                     </form>
                     <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'blog'; startReplay()">
                         @csrf
