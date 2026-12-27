@@ -202,7 +202,7 @@ class AgyCliService
         $pageStructureDirective = $siteMode === 'landing'
             ? implode("\n", [
                 "LANDING WEBSITE ARCHITECTURE (ALL-IN-ONE SEAMLESS FLAGSHIP EXPERIENCE — ZERO MESSY TEXTS):",
-                "1. Unique Assigned Header + Cinematic Full-Bleed Jobsite Banner / Video Showcase Banner (`/generated-websites/_assets/typhon-showcase.mp4` muted autoplay loop with play/pause control + poster).",
+                "1. Unique Assigned Header + Cinematic Full-Bleed Jobsite Motion Banner (strictly matching the product category: use `/generated-websites/_assets/typhon-showcase.mp4` ONLY for Skid Steer / STOMP V900 websites; for Excavator websites use pure excavator Ken Burns motion reel with `/generated-websites/_assets/terror-xi-green-banner.jpg`, `/generated-websites/_assets/terror-xvii-storm-hero.jpg`, and `/generated-websites/_assets/xvii-cabin-operator.jpg` — NEVER put skid steers on an excavator site!).",
                 "2. AEO Quick-Answer Summary Strip (40–60 word scannable answer card for AI Overviews & contractors).",
                 "3. Deep Selling-Point Modules (clean 2–3 line blocks + big visual photography, NO text walls): (a) Engine & Powertrain Spotlight (e.g. EPA Kubota diesel, zero DEF, fuel burn, swing-open service hood), (b) Hydraulic & Jobsite Engineering Features (boom swing, oil cooler, hydraulic thumb, pilot joysticks, track stability), (c) Enclosed Cabin vs Open Canopy comparison.",
                 "4. Interactive Real-SKU Configurator + 6-Photo Zoom Lightbox + All In-Stock Models Lineup Grid.",
@@ -235,9 +235,9 @@ class AgyCliService
             "",
             $stackInstructions,
             "",
-            "STRICT ASSET RULES (verified URLs & local media you may use):",
-            "- Real Video Banner available: `/generated-websites/_assets/typhon-showcase.mp4`",
-            "- Verified Feature Photography available: `/generated-websites/_assets/terror-xvii-storm-hero.jpg`, `/generated-websites/_assets/xvii-cabin-operator.jpg`, `/generated-websites/_assets/v900-kubota-d1105-engine.webp`, `/generated-websites/_assets/v900-hydraulic-system.webp`, `/generated-websites/_assets/typhon-jobsite-showcase.jpg`, `/generated-websites/_assets/about-team-2.jpg`",
+            "STRICT CATEGORY-MATCHED ASSET RULES (NEVER MIX SKID STEERS ON EXCAVATOR SITES OR EXCAVATORS ON SKID STEER SITES!):",
+            "- Pure Excavator-Only Local Assets: `/generated-websites/_assets/terror-xi-green-banner.jpg`, `/generated-websites/_assets/terror-xvii-storm-hero.jpg`, `/generated-websites/_assets/xvii-cabin-operator.jpg`, `/generated-websites/_assets/v900-kubota-d1105-engine.webp` (pure engine cutout), `/generated-websites/_assets/about-team-2.jpg`.",
+            "- Pure Skid-Steer-Only Local Assets (DO NOT USE on Excavator sites!): `/generated-websites/_assets/typhon-showcase.mp4` (V900 skid steers video), `/generated-websites/_assets/v900-hydraulic-system.webp` (blue V900 skid steer), `/generated-websites/_assets/hero-v900-three-colors.png`.",
             "- Product Gallery Assets:\n  " . implode("\n  ", $assetsList),
             "",
             $storeDirective,
