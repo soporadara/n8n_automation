@@ -91,9 +91,21 @@ class AiWebsiteBuilderService
         $outDir = $baseGenDir . '/' . $relSitePath;
         File::ensureDirectoryExists($outDir);
 
+        $ecwidCatalog = app(EcwidCatalogService::class);
+        $ecwidStoreId = $ecwidCatalog->extractStoreId($customStoreScript !== '' ? $customStoreScript : ($options['ecwid_store_id'] ?? ''), self::DEFAULT_ECWID_STORE_ID);
+
+        // Automatically query the LIVE Ecwid Storefront (#80100025 or custom store script) for exact real TYPHON products, SKUs, prices & CloudFront photos!
+        $liveEcwidProducts = [];
+        if (! app()->runningUnitTests() && empty($options['custom_products'])) {
+            $searchSeed = trim($nicheHint !== '' ? $nicheHint : $brandName);
+            if ($searchSeed !== '' && ! preg_match('/^ImpossibleMachinery\s+WEB\d+$/i', $searchSeed)) {
+                $liveEcwidProducts = $ecwidCatalog->searchProducts($searchSeed, $ecwidStoreId, 6);
+            }
+        }
+
         $products = ! empty($options['custom_products']) && is_array($options['custom_products'])
             ? $options['custom_products']
-            : $this->resolveFrontProducts($ecwidStoreId);
+            : (! empty($liveEcwidProducts) ? $liveEcwidProducts : $this->resolveFrontProducts($ecwidStoreId));
         $customGuides = ! empty($options['custom_guides']) && is_array($options['custom_guides'])
             ? $options['custom_guides']
             : [];
@@ -124,7 +136,8 @@ class AiWebsiteBuilderService
                 'site_mode'      => $siteMode,
                 'niche'          => $nicheHint,
                 'store_script'   => $customStoreScript,
-                'style_hint'     => $theme['label'] . ' (' . $siteMode . ', primary accent ' . $accent . ') — build a crisp Swiss-industrial architectural showroom with interactive trim switcher, engineering hotspots, and live Search-in-Script',
+                'ecwid_products' => $products,
+                'style_hint'     => $theme['label'] . ' (' . $siteMode . ', primary accent ' . $accent . ') — build a crisp luxury industrial TYPHON dealership showroom using ONLY the exact real Ecwid CloudFront photos, SKUs, prices, and direct Ecwid.openPage product links provided',
             ]);
             if (! empty($agyRes['ok'])) {
                 $builtFromScratch = true;
@@ -1312,7 +1325,10 @@ HTML);
         $bandBg = $theme['band_bg'];
         $nicheLower = strtolower($nicheHint . ' ' . $brand);
         $isExcavatorFocus = str_contains($nicheLower, 'excavator') || str_contains($nicheLower, 'terror') || str_contains($nicheLower, 'digger');
-        $heroImg = $isExcavatorFocus ? '../_assets/terror-xvii-storm-hero.jpg' : $theme['hero_img'];
+        $liveHero = (! empty($products[0]['images'][0]) && str_starts_with((string) $products[0]['images'][0], 'http'))
+            ? (string) $products[0]['images'][0]
+            : null;
+        $heroImg = $liveHero ?: ($isExcavatorFocus ? '../_assets/terror-xvii-storm-hero.jpg' : $theme['hero_img']);
         $heroH1 = ! empty($aiCopy['hero_headline'])
             ? e((string) $aiCopy['hero_headline'])
             : ($isExcavatorFocus ? e($focusLabel) . '.<span> Built to Dig.</span>' : $theme['hero_h1']);
@@ -1873,10 +1889,24 @@ HTML);
         function openInEcwid(product) {
             closeInspect();
             if (SITE_MODE === 'ecommerce' && SEE_MORE_TARGET === 'shop.html') {
-                window.location.href = 'shop.html?q=' + encodeURIComponent(product.model || product.name);
+                window.location.href = 'shop.html?q=' + encodeURIComponent(product.sku || product.model || product.name);
                 return;
             }
-            window.searchInStoreScript(product.model || product.name);
+            const storeEl = document.getElementById('ecwid-store');
+            if (storeEl) storeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const openProd = () => {
+                if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
+                    try {
+                        if (product.ecwid_id && Number(product.ecwid_id) > 100000) {
+                            window.Ecwid.openPage('product', { id: Number(product.ecwid_id) });
+                        } else {
+                            window.Ecwid.openPage('search', { keywords: product.sku || product.model || product.name });
+                        }
+                    } catch (e) {}
+                }
+            };
+            if (window.Ecwid && typeof window.Ecwid.openPage === 'function') openProd();
+            else if (window.Ecwid && window.Ecwid.OnAPILoaded) window.Ecwid.OnAPILoaded.add(openProd);
         }
         window.openInspect = function(idx) {
             const p = PRODUCTS[idx];

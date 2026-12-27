@@ -96,7 +96,24 @@ class AgyCliService
         $styleHint = (string) ($context['style_hint'] ?? 'Swiss-industrial architectural showroom: crisp light/obsidian contrast, Space Grotesk + Inter + JetBrains Mono, subtle scroll reveals');
         $productUrl = trim((string) ($context['product_url'] ?? ''));
         $csvSpecNote = trim((string) ($context['csv_product_context'] ?? ''));
+        $ecwidProducts = is_array($context['ecwid_products'] ?? null) ? $context['ecwid_products'] : [];
 
+        // If real live Ecwid Store products were resolved, pass them as STRICT SOURCE OF TRUTH (real SKUs, real prices, real CloudFront gallery photos & real Ecwid Product IDs!)
+        if (! empty($ecwidProducts) && ! empty($ecwidProducts[0]['ecwid_id']) && ! empty($ecwidProducts[0]['images'][0]) && str_starts_with((string) $ecwidProducts[0]['images'][0], 'http')) {
+            $lines = ["LIVE ECWID STORE #{$storeId} CATALOG (STRICT SOURCE OF TRUTH — USE ONLY THESE REAL TYPHON SKUS, PRICES, DESCRIPTIONS, REAL CLOUDFRONT PHOTO URLS & ECWID PRODUCT IDs):"];
+            foreach (array_slice($ecwidProducts, 0, 6) as $ep) {
+                $imgs = implode(', ', array_slice((array) ($ep['images'] ?? []), 0, 5));
+                $lines[] = "- SKU: {$ep['sku']} | Ecwid Product ID: {$ep['ecwid_id']} | Price: \${$ep['price']} | Title: {$ep['name']} | Specs: " . implode(' · ', (array) ($ep['specs'] ?? [])) . " | Gallery URLs: {$imgs}";
+            }
+            $lines[] = "CRITICAL INTERACTION RULE: When a visitor clicks 'See More' or 'Buy Now' on any product card, scroll to `#ecwid-store` and call `Ecwid.openPage('product', { id: <Ecwid Product ID> })`! Also include a Search-in-Script bar calling `Ecwid.openPage('search', { keywords: query })`.";
+            $productFocusRule = implode("\n", $lines);
+            $assetsList = [];
+            foreach (array_slice($ecwidProducts, 0, 6) as $ep) {
+                foreach (array_slice((array) ($ep['images'] ?? []), 0, 4) as $u) {
+                    $assetsList[] = $u . " ({$ep['sku']})";
+                }
+            }
+        } else {
         // Strictly match local assets to the requested machine category so we NEVER show wrong products!
         $nicheLower = strtolower($niche . ' ' . $brand);
         $isExcavator = str_contains($nicheLower, 'excavator') || str_contains($nicheLower, 'terror') || str_contains($nicheLower, 'digger');
@@ -144,6 +161,7 @@ class AgyCliService
             $productFocusRule = $niche !== ''
                 ? "PRODUCT FOCUS: Prioritize \"{$niche}\" prominently in the hero, headline, specs, and live store search."
                 : "MULTI-PRODUCT SHOWROOM: Showcase TYPHON / ImpossibleMachinery mini excavators, compact track loaders, and forklifts with accurate matching photos.";
+        }
         }
 
         if ($productUrl !== '') {
