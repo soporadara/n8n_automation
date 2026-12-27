@@ -625,46 +625,51 @@
         </div>
     </div>
 
-    <!-- 2. ALL FILTERS BAR INSIDE CANVAS -->
-    <div class="shrink-0 px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5"
+    <!-- 2. COMPACT DROPDOWN FILTER BAR (Clean · No Messy Pills · No Search Box) -->
+    <div class="shrink-0 px-4 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5"
          style="background:rgba(15,23,42,0.72);">
-        <div class="flex flex-wrap items-center gap-1.5">
-            @foreach([
-                ['key' => 'all',      'icon' => '⚡', 'label' => 'All'],
-                ['key' => 'website',  'icon' => '🌐', 'label' => 'Website Building'],
-                ['key' => 'blog',     'icon' => '📝', 'label' => 'SEO Blogs'],
-                ['key' => 'smm',      'icon' => '📣', 'label' => 'Social 7-Ch'],
-                ['key' => 'qc',       'icon' => '🔍', 'label' => 'Website QC'],
-                ['key' => 'creative', 'icon' => '🎨', 'label' => 'Graphic & Video'],
-                ['key' => 'product',  'icon' => '📦', 'label' => 'Product Launch'],
-            ] as $wf)
-                <button type="button"
-                        @click="selectWorkflowFilter('{{ $wf['key'] }}')"
-                        :style="workflowFilter === '{{ $wf['key'] }}'
-                            ? 'background:linear-gradient(135deg,#06b6d4,#2563eb);color:#ffffff;border:1px solid transparent;box-shadow:0 4px 14px -3px rgba(6,182,212,0.55);'
-                            : 'background:rgba(255,255,255,0.06);color:#cbd5e1;border:1px solid rgba(255,255,255,0.1);'"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">
-                    <span>{{ $wf['icon'] }}</span>
-                    <span>{{ $wf['label'] }}</span>
-                    <span :style="workflowFilter === '{{ $wf['key'] }}' ? 'background:rgba(255,255,255,0.22);color:#fff;' : 'background:rgba(255,255,255,0.1);color:#94a3b8;'"
-                          class="px-1.5 py-0.2 rounded-full text-[10px] font-black"
-                          x-text="countByCategory('{{ $wf['key'] }}')">0</span>
-                </button>
-            @endforeach
+        <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                <span>Workflow</span>
+                <select x-model="workflowFilter" @change="stopReplay(); selectedRunId = null; selectedNodeIdx = null"
+                        style="background:#0f172a;border:1px solid rgba(255,255,255,0.16);color:#f8fafc;"
+                        class="rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:border-rose-400 cursor-pointer">
+                    <option value="all" x-text="'All Workflows (' + countByCategory('all') + ')'"></option>
+                    <option value="website" x-text="'Website Building (' + countByCategory('website') + ')'"></option>
+                    <option value="blog" x-text="'SEO Blogs (' + countByCategory('blog') + ')'"></option>
+                    <option value="smm" x-text="'Social 7-Ch (' + countByCategory('smm') + ')'"></option>
+                    <option value="qc" x-text="'Website QC (' + countByCategory('qc') + ')'"></option>
+                    <option value="creative" x-text="'Graphic & Video (' + countByCategory('creative') + ')'"></option>
+                    <option value="product" x-text="'Product Launch (' + countByCategory('product') + ')'"></option>
+                </select>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                <span>Status</span>
+                <select x-model="statusFilter" @change="selectedRunId = null"
+                        style="background:#0f172a;border:1px solid rgba(255,255,255,0.16);color:#f8fafc;"
+                        class="rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:border-rose-400 cursor-pointer">
+                    <option value="all">All Status</option>
+                    <option value="running">Running</option>
+                    <option value="done">Done</option>
+                    <option value="failed">Failed / QC</option>
+                </select>
+            </label>
+
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400" x-show="filteredRuns().length > 0">
+                <span>Run</span>
+                <select :value="activeRun() ? activeRun().id : ''"
+                        @change="stopReplay(); selectedRunId = Number($event.target.value) || null; selectedNodeIdx = null"
+                        style="background:#0f172a;border:1px solid rgba(255,255,255,0.16);color:#f8fafc;"
+                        class="rounded-lg px-2.5 py-1 text-xs font-mono font-semibold max-w-[220px] focus:outline-none focus:border-rose-400 cursor-pointer">
+                    <template x-for="r in filteredRuns()" :key="'opt-' + r.id">
+                        <option :value="r.id" x-text="r.ref_id + ' (' + r.progress + '%)'"></option>
+                    </template>
+                </select>
+            </label>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
-            <div class="inline-flex items-center rounded-lg p-0.5" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);">
-                @foreach(['all' => 'All', 'running' => '⏳ Running', 'done' => '✓ Done', 'failed' => '✕ Failed'] as $sk => $sl)
-                    <button type="button" @click="statusFilter = '{{ $sk }}'"
-                            :style="statusFilter === '{{ $sk }}' ? 'background:#ffffff;color:#0f172a;' : 'background:transparent;color:#cbd5e1;'"
-                            class="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer border-0">{{ $sl }}</button>
-                @endforeach
-            </div>
-            <input type="text" x-model="searchQuery" placeholder="Filter domain, topic, SKU..."
-                   style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:#fff;"
-                   class="w-44 sm:w-52 rounded-lg px-2.5 py-1 text-xs placeholder-slate-400 focus:outline-none focus:border-cyan-400">
-        </div>
+        <div class="text-[11px] font-mono text-slate-400" x-text="filteredRuns().length + ' matching runs'"></div>
     </div>
 
     <!-- 3. MAIN FULL-SCREEN SPLIT BODY (Optional Runs Drawer + Full-Width Long Liquid-Flow Canvas) -->
