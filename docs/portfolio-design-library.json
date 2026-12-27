@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "audited_at": "2026-12-27",
   "portfolio_summary": {
     "live_websites_audited": 21,
@@ -21,6 +21,106 @@
       "youtube": "https://www.youtube.com/@MiniExcavatorMachinery",
       "tiktok": "https://www.tiktok.com/@miniexcamachinery"
     }
+  },
+  "uniqueness_engine": {
+    "rule": "NEVER repeat the same header, footer, hero layout, or color palette across consecutive websites. Rotate deterministically and let AI research each machine's exact engine, hydraulic, and contractor selling points.",
+    "header_variants": [
+      {
+        "id": "floating_pill_forest",
+        "name": "Floating Glassmorphic Pill Header",
+        "description": "Rounded floating bar with brand emblem left, pill nav links center, phone + gold CTA right (inspired by groundripper.com)."
+      },
+      {
+        "id": "architectural_white_split",
+        "name": "Crisp Architectural White Editorial Topbar",
+        "description": "Full-width pure white topbar with hairline bottom border, bold brand wordmark left, clean uppercase links center, dark solid Shop CTA right."
+      },
+      {
+        "id": "two_tier_dealership_megamenu",
+        "name": "Two-Tier Commercial Dealership Header",
+        "description": "Top utility strip (Commerce CA address, Sales/Logistics phones, warranty badge) above main nav with Equipment category dropdown & live Search button."
+      },
+      {
+        "id": "centered_brand_minimal",
+        "name": "Centered Emblem Luxury Showroom Header",
+        "description": "Left navigation links, centered TYPHON crest logo, right links + Freight Quote & Store buttons for flagship single-machine launches."
+      },
+      {
+        "id": "dark_industrial_bar_crimson",
+        "name": "Dark Slate Heavy-Iron Bar with Accent Rule",
+        "description": "Deep slate-950 sticky bar with 3px crimson/amber bottom rule, high-contrast uppercase typography, and live SKU search input."
+      },
+      {
+        "id": "transparent_hero_overlay_nav",
+        "name": "Transparent-to-Solid Cinematic Video Hero Nav",
+        "description": "Overlays full-bleed video/jobsite hero banner cleanly at top, transitioning smoothly to solid backdrop on scroll."
+      }
+    ],
+    "footer_variants": [
+      {
+        "id": "three_col_contact_bar",
+        "name": "3-Column Gold-Icon Contact Bar Footer",
+        "description": "Full-width top contact strip (Sales/Logistics, Direct Email, Commerce CA Warehouse map) over concise brand/social bar (groundripper.com)."
+      },
+      {
+        "id": "four_col_support_center",
+        "name": "4-Column Corporate + 5-Policy Support Footer",
+        "description": "Brand mission, Equipment Categories, 5-Page Support Center (Warranty, Shipping, Returns, Privacy, Terms), and Newsletter/Quote CTA (kuvuo.net)."
+      },
+      {
+        "id": "editorial_split_cta_footer",
+        "name": "Big CTA Pre-Footer + Minimal Architectural Grid",
+        "description": "High-impact freight quote CTA banner above a clean 3-column minimalist link & address grid."
+      },
+      {
+        "id": "dark_industrial_telemetry_footer",
+        "name": "Industrial Spec & Warehouse Dispatch Footer",
+        "description": "Dark charcoal footer highlighting USA parts warehouse hours, freight zones, social channels, and quick SKU links."
+      },
+      {
+        "id": "warm_olive_boutique_footer",
+        "name": "Warm Olive Flagship Showroom Footer",
+        "description": "Deep olive #2f3627 footer with brass typography, single-model quick links, and walk-in Commerce CA appointment details."
+      },
+      {
+        "id": "light_modern_grid_footer",
+        "name": "Clean Light-Mode Carded Footer",
+        "description": "Soft stone/slate background with white contact cards, crisp black typography, and subtle top divider."
+      }
+    ],
+    "hero_variants": [
+      "full_bleed_video_banner_hero",
+      "asymmetric_editorial_split_with_live_configurator",
+      "cinematic_jobsite_photo_backdrop_with_kpi_ribbon",
+      "swiss_grid_catalog_showcase_hero",
+      "spotlight_single_machine_interactive_stage",
+      "dual_edition_comparison_hero"
+    ]
+  },
+  "seo_geo_aeo_standard": {
+    "seo": [
+      "Strict single H1 -> clean H2 -> H3 semantic outline with zero messy text walls",
+      "Canonical URL, Open Graph, Twitter Card, descriptive alt tags on every photo",
+      "JSON-LD: Organization, LocalBusiness (Commerce CA), Product with AggregateOffer/SKU, BreadcrumbList"
+    ],
+    "aeo": [
+      "40-60 word concise 'Quick Answer' summary block for AI Overviews & voice answers",
+      "Complete FAQPage JSON-LD schema matching visible contractor Q&A accordion",
+      "Structured HTML specification & edition comparison tables (clean scannable rows)"
+    ],
+    "geo": [
+      "Auto-generated llms.txt & robots.txt in every website root directory",
+      "Verifiable entity facts: exact TYPHON SKUs, Kubota/Honda/Cummins engine codes, weights, PSI/kN figures, Commerce CA warehouse address, and direct Ecwid #80100025 pricing"
+    ],
+    "required_content_modules": [
+      "Cinematic Hero Banner + Video/Motion Showcase Banner",
+      "Engine & Powertrain Deep-Dive Selling Points",
+      "Hydraulics, Boom Swing, Cabin & Engineering Feature Selling Points",
+      "Interactive Real-SKU Gallery & Live Ecwid Store #80100025 Bridge",
+      "About Us (Commerce CA HQ, Pre-Delivery QC, 1-Year Warranty, USA Parts)",
+      "Contractor FAQ (with FAQPage JSON-LD)",
+      "Contact & 48-State Freight Quote Form (all combined seamlessly on Landing pages; dedicated about.html, faq.html, contact.html, shop.html, blog.html on Full E-Commerce sites)"
+    ]
   },
   "design_systems": {
     "konstructz_forest_gold": {
@@ -47,7 +147,7 @@
         "mono": "JetBrains Mono",
         "google_fonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
       },
-      "nav_pattern": "Centered pill header with Equipment mega-dropdown (All Equipment + Konstructz Series featured badge), Attachments, Store, Blog, About, Contact",
+      "nav_pattern": "Centered pill header with Equipment mega-dropdown, Attachments, Store, Blog, About, FAQ, Contact",
       "card_pattern": "Crisp white cards with 1px hairline border, object-contain product frame, brass gold hover glow and translateY(-5px) lift",
       "footer_pattern": "3-column gold-icon Contact Bar (Sales/Logistics phone, Email, Commerce CA Warehouse map) above links and social icons"
     },
@@ -75,9 +175,9 @@
         "mono": "JetBrains Mono",
         "google_fonts": "https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Nunito:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
       },
-      "nav_pattern": "Clean white top bar with deep forest primary CTA, Shop, Attachments, Support Center, Blog, Contact",
+      "nav_pattern": "Clean white top bar with deep forest primary CTA, Shop, Attachments, FAQ, About, Blog, Contact",
       "card_pattern": "White cards on soft sage tint with high-contrast forest spec pills and sparingly used industrial orange Buy/Quote buttons",
-      "footer_pattern": "4-column structured footer with Primary Links, Equipment Categories, 5-Page Support Policy Suite (Warranty, Shipping, Returns, Privacy, Terms), and Socials"
+      "footer_pattern": "4-column structured footer with Primary Links, Equipment Categories, 5-Page Support Policy Suite, and Socials"
     },
     "kuvuo_olive_sand_landing": {
       "label": "KUVUO Olive & Warm Sand (1-Page Flagship Machine Landing)",
@@ -101,7 +201,7 @@
         "mono": "JetBrains Mono",
         "google_fonts": "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap"
       },
-      "nav_pattern": "Floating frosted warm-paper navbar with machine anchor links (Variants, Engineering, Specs, FAQ, Live Store) and direct Store CTA",
+      "nav_pattern": "Floating frosted navbar with section links (Engine, Features, Configurator, About, FAQ, Contact, Live Store) and direct Store CTA",
       "card_pattern": "Warm paper cards with subtle olive hairline border, interactive SKU/color selector, real 6-photo gallery switcher, and direct Ecwid.openPage checkout",
       "footer_pattern": "Deep olive #2f3627 footer band with Commerce CA warehouse details, warranty guarantee, and direct store jump"
     },
@@ -129,7 +229,7 @@
         "mono": "JetBrains Mono",
         "google_fonts": "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@700&family=JetBrains+Mono:wght@500;700&display=swap"
       },
-      "nav_pattern": "High-contrast slate navigation with live Search, Equipment, Attachments, Official Store, and Blog",
+      "nav_pattern": "High-contrast slate navigation with live Search, Equipment, FAQ, About, Contact, and Official Store",
       "card_pattern": "Bright slate-50 section with dotted subtle backdrop, crimson red flanked eyebrow headers, rounded-2xl filter pills, and bold spec badges",
       "footer_pattern": "Dark slate-950 footer with crimson accents, nationwide 48-state freight badges, and red-pill highlighted blog guides"
     }

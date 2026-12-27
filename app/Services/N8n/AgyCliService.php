@@ -196,22 +196,49 @@ class AgyCliService
                     : "- Make `index.html` a razor-sharp, high-converting 1-page flagship product showroom with interactive trim switcher, clickable engineering hotspots on the hero photo, verified spec table, FAQ accordion, and live Search-in-Script store."),
             ]);
 
-        // Load audited live TYPHON portfolio design library (`docs/portfolio-design-library.json`)
+        // Load audited live TYPHON portfolio design library with UNIQUE non-repeating header/footer/hero rotation!
         $portfolioBrief = $this->resolvePortfolioBlueprint($siteMode, $niche . ' ' . $brand);
 
+        $pageStructureDirective = $siteMode === 'landing'
+            ? implode("\n", [
+                "LANDING WEBSITE ARCHITECTURE (ALL-IN-ONE SEAMLESS FLAGSHIP EXPERIENCE — ZERO MESSY TEXTS):",
+                "1. Unique Assigned Header + Cinematic Full-Bleed Jobsite Banner / Video Showcase Banner (`/generated-websites/_assets/typhon-showcase.mp4` muted autoplay loop with play/pause control + poster).",
+                "2. AEO Quick-Answer Summary Strip (40–60 word scannable answer card for AI Overviews & contractors).",
+                "3. Deep Selling-Point Modules (clean 2–3 line blocks + big visual photography, NO text walls): (a) Engine & Powertrain Spotlight (e.g. EPA Kubota diesel, zero DEF, fuel burn, swing-open service hood), (b) Hydraulic & Jobsite Engineering Features (boom swing, oil cooler, hydraulic thumb, pilot joysticks, track stability), (c) Enclosed Cabin vs Open Canopy comparison.",
+                "4. Interactive Real-SKU Configurator + 6-Photo Zoom Lightbox + All In-Stock Models Lineup Grid.",
+                "5. About Us Section (TYPHON Machinery USA, Commerce CA warehouse, pre-delivery hydraulic QC, 1-year commercial parts warranty, 48-state freight).",
+                "6. Contractor FAQ Accordion (backed by matching `FAQPage` JSON-LD schema).",
+                "7. Contact & 48-State Freight Quote Section (interactive form + Sales & Logistics phone lines + Commerce CA map link).",
+                "8. Embedded Live Ecwid Store `#{$storeId}` with Quick-Filter SKU chips & Search-in-Script.",
+                "9. Unique Assigned Footer + full JSON-LD (`Organization`, `LocalBusiness`, `Product` with `AggregateOffer`, `FAQPage`, `BreadcrumbList`).",
+                "10. Also generate `llms.txt` and `robots.txt` in the working directory for GEO (Generative Engine Optimization).",
+            ])
+            : implode("\n", [
+                "FULL-MENU E-COMMERCE ARCHITECTURE (MULTI-PAGE — ZERO MESSY TEXTS):",
+                "- Build `index.html` (Hero + Video Banner + Engine & Feature Selling Points + Featured Front Products + AEO Quick-Answer + Reviews + Live Store Preview), plus cohesive linked sub-pages: `shop.html` (live store script), `about.html`, `faq.html` (with `FAQPage` JSON-LD), `blog.html`, `contact.html`, plus `llms.txt` and `robots.txt` for SEO/GEO/AEO.",
+                "- Use the exact Unique Assigned Header & Footer consistently across all pages of THIS site (never copy another site's header/footer).",
+            ]);
+
         $prompt = implode("\n", [
-            "You are a principal industrial web designer & engineer building a PREMIUM, 100% product-accurate website in the current working directory.",
+            "You are a principal industrial web designer, SEO/GEO/AEO strategist, and engineer building a PREMIUM, 100% product-accurate, VISUALLY UNIQUE website in the current working directory.",
             "Site Name: {$brand} | Domain: {$domain} | Class: {$cls} | Mode: {$siteMode} | Platform: {$stack}",
             $productFocusRule,
             "Visual Direction: {$styleHint}.",
             $portfolioBrief,
-            "QUALITY GUARDRAILS: Light-first architectural showroom (crisp #ffffff / #f8faf9 / #f6f1e8 surface with dark forest/slate hero anchor — NEVER generic muddy black-box AI templates), hairline 1px borders, object-contain product frames so machines are never cropped awkwardly, smooth scroll-reveal motion, and zero broken images.",
+            "",
+            $pageStructureDirective,
+            "",
+            "QUALITY & ANTI-CLUTTER GUARDRAILS:",
+            "- NEVER reuse the same layout, header, or footer as previous sites — strictly implement the Unique Assigned Header, Footer, and Hero Layout above.",
+            "- Keep copy punchy, visual, and scannable (2–3 line paragraphs max, bold engineering selling points, real numbers, generous whitespace — ZERO messy text blocks).",
+            "- Light-first architectural showroom with crisp hairline borders, `object-contain` studio product frames, rich real jobsite/engine/cabin photography, and smooth 60fps scroll reveals.",
             "",
             $stackInstructions,
             "",
-            "STRICT ASSET RULES:",
-            "- Use ONLY these verified image URLs/paths (never relative `../_assets/`):",
-            "  " . implode("\n  ", $assetsList),
+            "STRICT ASSET RULES (verified URLs & local media you may use):",
+            "- Real Video Banner available: `/generated-websites/_assets/typhon-showcase.mp4`",
+            "- Verified Feature Photography available: `/generated-websites/_assets/terror-xvii-storm-hero.jpg`, `/generated-websites/_assets/xvii-cabin-operator.jpg`, `/generated-websites/_assets/v900-kubota-d1105-engine.webp`, `/generated-websites/_assets/v900-hydraulic-system.webp`, `/generated-websites/_assets/typhon-jobsite-showcase.jpg`, `/generated-websites/_assets/about-team-2.jpg`",
+            "- Product Gallery Assets:\n  " . implode("\n  ", $assetsList),
             "",
             $storeDirective,
             "",
@@ -348,31 +375,43 @@ class AgyCliService
             return '';
         }
 
+        // Rotate unique non-repeating layout/header/footer combination on every build!
+        $seq = (int) (AiSetting::getValue('website_factory_uniqueness_seq') ?? 0);
+        AiSetting::setValue('website_factory_uniqueness_seq', (string) ($seq + 1), 'agy-builder');
+
+        $systems = $lib['design_systems'];
+        $sysKeys = array_keys($systems);
         $seed = strtolower($topicSeed);
-        if ($siteMode === 'landing') {
+        if ($siteMode === 'landing' && $seq % 2 === 0) {
             $key = 'kuvuo_olive_sand_landing';
         } elseif (str_contains($seed, 'skid') || str_contains($seed, 'stomp') || str_contains($seed, 'loader') || str_contains($seed, 'forklift')) {
-            $key = 'skidsteers_slate_crimson';
-        } elseif (str_contains($seed, 'kuvuo') || str_contains($seed, 'excavator') || str_contains($seed, 'terror')) {
-            $key = 'kuvuo_emerald_editorial';
+            $key = $seq % 2 === 0 ? 'skidsteers_slate_crimson' : 'konstructz_forest_gold';
         } else {
-            $key = 'konstructz_forest_gold';
+            $key = $sysKeys[$seq % count($sysKeys)];
         }
 
-        $sys = $lib['design_systems'][$key] ?? reset($lib['design_systems']);
+        $sys = $systems[$key] ?? reset($systems);
+        $headers = $lib['uniqueness_engine']['header_variants'] ?? [];
+        $footers = $lib['uniqueness_engine']['footer_variants'] ?? [];
+        $heroes = $lib['uniqueness_engine']['hero_variants'] ?? [];
+        $header = ! empty($headers) ? $headers[$seq % count($headers)] : ['name' => 'Custom Architectural Header', 'description' => $sys['nav_pattern'] ?? ''];
+        $footer = ! empty($footers) ? $footers[($seq + 2) % count($footers)] : ['name' => 'Custom Dealership Footer', 'description' => $sys['footer_pattern'] ?? ''];
+        $heroLayout = ! empty($heroes) ? $heroes[$seq % count($heroes)] : 'full_bleed_video_banner_hero';
+
         $brand = $lib['brand_identity'] ?? [];
         $colors = json_encode($sys['colors'] ?? [], JSON_UNESCAPED_SLASHES);
         $fonts = ($sys['typography']['headings'] ?? 'Outfit') . ' (headings) + ' . ($sys['typography']['body'] ?? 'Inter') . ' (body) + JetBrains Mono (specs)';
         $sources = implode(', ', (array) ($sys['source_sites'] ?? []));
 
         return implode("\n", [
-            "AUDITED LIVE PORTFOLIO DESIGN BLUEPRINT (Matched from real TYPHON sites: {$sources}):",
+            "AUDITED LIVE PORTFOLIO DESIGN BLUEPRINT (Build Variant #{$seq} — Matched from real TYPHON sites: {$sources}):",
             "- Preset: {$sys['label']} ({$sys['mode']})",
             "- Exact Palette Tokens: {$colors}",
             "- Typography: {$fonts} (Google Fonts: " . ($sys['typography']['google_fonts'] ?? '') . ")",
-            "- Navigation: " . ($sys['nav_pattern'] ?? ''),
+            "- UNIQUE ASSIGNED HEADER STYLE: {$header['name']} — {$header['description']}",
+            "- UNIQUE ASSIGNED HERO LAYOUT: {$heroLayout}",
+            "- UNIQUE ASSIGNED FOOTER STYLE: {$footer['name']} — {$footer['description']}",
             "- Product Cards: " . ($sys['card_pattern'] ?? ''),
-            "- Footer & Trust Bar: " . ($sys['footer_pattern'] ?? ''),
             "- Verified USA Warehouse & Contact: " . ($brand['warehouse_address'] ?? '2522 S Malt Ave., Commerce, CA 90040') . " | Sales: " . ($brand['sales_phone'] ?? '+1 (213) 214-2203') . " | Logistics: " . ($brand['logistics_phone'] ?? '+1 (626) 389-2472') . " | " . ($brand['warranty'] ?? '1-Year Commercial Parts Warranty'),
         ]);
     }

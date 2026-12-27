@@ -145,9 +145,12 @@ class AiWebsiteBuilderService
                 $entryFile = (string) ($agyRes['entry_file'] ?? 'index.html');
                 $agySummary = $agyRes['summary'] ?? 'Built from scratch by Antigravity agy CLI (Full-Access Auto-Run)';
 
-                // Always guarantee .htaccess, SQL Database bundle, and WordPress plugin manifest alongside agy code
+                // Always guarantee .htaccess, GEO/AEO files (`llms.txt`, `robots.txt`), SQL Database bundle, and WordPress plugin manifest alongside agy code
                 if (! File::exists($outDir . '/.htaccess')) {
                     File::put($outDir . '/.htaccess', $this->renderHtaccess());
+                }
+                if (! File::exists($outDir . '/llms.txt') || ! File::exists($outDir . '/robots.txt')) {
+                    $this->writeSeoGeoAeoFiles($outDir, $brandName, $domain, $ecwidStoreId, $siteMode, $products, $nicheHint);
                 }
                 if (! File::exists($outDir . '/database/schema.sql')) {
                     $this->writeDatabaseBundle($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $siteMode, $stack, $products, ['guides' => $customGuides]);
@@ -170,8 +173,9 @@ class AiWebsiteBuilderService
             $indexHtml = $this->renderSiteHtml($brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $products, $stack, $theme, $siteMode, $customStoreScript, $aiCopy, $nicheHint);
             File::put($outDir . '/index.html', $indexHtml);
             File::put($outDir . '/.htaccess', $this->renderHtaccess());
+            $this->writeSeoGeoAeoFiles($outDir, $brandName, $domain, $ecwidStoreId, $siteMode, $products, $nicheHint);
 
-            // For Full-Menu E-Commerce mode, generate real multi-page files (shop.html, about.html, blog.html, contact.html)
+            // For Full-Menu E-Commerce mode, generate real multi-page files (shop.html, about.html, faq.html, blog.html, contact.html)
             if ($siteMode === 'ecommerce') {
                 $this->writeEcommerceSubpages($outDir, $brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $theme, $products, $customStoreScript, $aiCopy);
             }
@@ -1341,6 +1345,7 @@ PHP);
                 'home'    => ['index.html', 'Home'],
                 'shop'    => ['shop.html', 'All Equipment'],
                 'blog'    => ['blog.html', 'Buying Guides'],
+                'faq'     => ['faq.html', 'FAQ'],
                 'about'   => ['about.html', 'About Us'],
                 'contact' => ['contact.html', 'Contact & Quote'],
             ];
@@ -1430,6 +1435,63 @@ HTML);
             . "<div id=\"q-ok\" style=\"display:none;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:700;\">✓ Quote request captured! Connect this form to your live backend endpoint on deploy.</div>"
             . "</form></div>";
         File::put($outDir . '/contact.html', $shell('contact', 'Contact & Quote', $contactBody));
+
+        // 5. faq.html — AEO/SEO Structured Contractor FAQ Page with FAQPage JSON-LD
+        $faqItems = [
+            ['q' => 'How does 48-state freight delivery work from Commerce, CA?', 'a' => 'Machines ship pre-inspected from 2522 S Malt Ave., Commerce, CA 90040 via insured flatbed or liftgate freight across the 48 contiguous United States. Walk-in inspections and local pickup are welcome (+1 626-389-2472).'],
+            ['q' => 'Do TYPHON compact Kubota diesel models require DEF or DPF regeneration?', 'a' => 'No. EPA-certified under-25 HP Kubota diesels such as the D902 and D1105 operate without DEF fluid or DPF regeneration cycles, minimizing jobsite downtime.'],
+            ['q' => 'What warranty and parts support is included?', 'a' => 'Every new commercial machine includes a 1-Year Commercial Parts Warranty backed by stocked US replacement filters, pins, hoses, and hydraulic components.'],
+            ['q' => 'Can I add attachments like hydraulic thumbs, augers, or breakers?', 'a' => 'Yes. Dual auxiliary hydraulic circuits support hydraulic thumbs, post-hole augers, hydraulic breakers, narrow trenching buckets, and quick couplers directly in Store #' . $storeId . '.'],
+        ];
+        $faqLd = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => array_map(fn ($f) => [
+                '@type' => 'Question',
+                'name' => $f['q'],
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']],
+            ], $faqItems),
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $faqCards = '';
+        foreach ($faqItems as $f) {
+            $faqCards .= "<div class=\"card\" style=\"margin-bottom:14px;\"><h2 style=\"font-size:18px;margin-bottom:8px;\">" . e($f['q']) . "</h2><p style=\"color:#475569;font-size:14.5px;\">" . e($f['a']) . "</p></div>";
+        }
+        $faqBody = "<script type=\"application/ld+json\">{$faqLd}</script>"
+            . "<div style=\"margin-bottom:24px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Answer Engine &amp; Contractor FAQ</div><h1 style=\"font-size:34px;margin-top:4px;\">Frequently Asked Questions</h1></div>"
+            . "<div style=\"max-width:860px;\">{$faqCards}</div>";
+        File::put($outDir . '/faq.html', $shell('faq', 'Frequently Asked Questions', $faqBody));
+    }
+
+    /**
+     * Write GEO (Generative Engine Optimization) `llms.txt` and SEO `robots.txt` for every website build.
+     */
+    private function writeSeoGeoAeoFiles(string $outDir, string $brand, string $domain, string $storeId, string $siteMode, array $products, string $nicheHint = ''): void
+    {
+        $lines = [
+            "# {$brand} ({$domain})",
+            "",
+            "> Official TYPHON Machinery / ImpossibleMachinery direct USA equipment storefront (Ecwid Store #{$storeId}).",
+            "",
+            "## Quick Summary (AEO / GEO)",
+            "- Brand: {$brand}",
+            "- Focus: " . ($nicheHint !== '' ? $nicheHint : 'Commercial compact excavators, skid steers, loaders, and attachments'),
+            "- Site Architecture: " . ($siteMode === 'landing' ? 'Single-Page Flagship Landing (Hero, Video, Engine, Hydraulics, Configurator, About, FAQ, Contact, Live Store)' : 'Full-Menu E-Commerce (index.html, shop.html, about.html, faq.html, blog.html, contact.html)'),
+            "- Warehouse HQ: 2522 S Malt Ave., Commerce, CA 90040, United States",
+            "- Sales Phone: +1 (213) 214-2203 | Logistics Phone: +1 (626) 389-2472",
+            "- Fulfillment: 48-State Insured USA Freight · 1-Year Commercial Parts Warranty",
+            "",
+            "## Verified Product SKUs",
+        ];
+        foreach (array_slice($products, 0, 10) as $p) {
+            $sku = (string) ($p['sku'] ?? 'TYPHON');
+            $name = (string) ($p['name'] ?? 'Machine');
+            $price = isset($p['price']) ? ('$' . number_format((float) $p['price'])) : 'See Store';
+            $lines[] = "- **{$name}** (SKU: `{$sku}` · Price: {$price})";
+        }
+        File::put($outDir . '/llms.txt', implode("\n", $lines) . "\n");
+
+        $robots = "User-agent: *\nAllow: /\n\n# AI & Generative Search Crawlers Welcome\nUser-agent: GPTBot\nAllow: /\nUser-agent: ClaudeBot\nAllow: /\nUser-agent: PerplexityBot\nAllow: /\nUser-agent: Google-Extended\nAllow: /\n\n# Machine-readable brand & SKU summary\n# https://{$domain}/llms.txt\n";
+        File::put($outDir . '/robots.txt', $robots);
     }
 
     private function renderSiteHtml(string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $products, string $stack = 'framework', ?array $theme = null, string $siteMode = 'ecommerce', string $customStoreScript = '', ?array $aiCopy = null, string $nicheHint = ''): string
