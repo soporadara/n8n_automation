@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "source": "blog_template.docx (84 audited TYPHON / ImpossibleMachinery articles)",
+  "updated_at": "2026-12-27",
+  "cluster_model": {
+    "roles": ["pillar", "support"],
+    "pillar_target_words": [1800, 2300],
+    "support_target_words": [1400, 1900],
+    "h2_sections_count": [6, 8],
+    "require_key_takeaway_every_h2": true,
+    "require_contractor_scenario": true,
+    "require_conclusion": true,
+    "faq_count": [4, 5],
+    "internal_links_per_article": [4, 6],
+    "never_expose_internal_labels": ["SEO", "GEO", "AEO Verified", "Clean URLs", "llms.txt"]
+  },
+  "image_slot_standard": {
+    "slots_per_article": 3,
+    "cdn_url_pattern": "https://img.miniexcavator.org/ebay/Blog/class{class_num}/{date_tag}/{slug_short}-0{n}.webp",
+    "placements": [
+      {"index": 1, "slot": "hero", "placement": "Immediately below Heading 1 (before intro paragraph 1)", "purpose": "Featured hero / primary machine jobsite or studio shot matching exact SKU"},
+      {"index": 2, "slot": "jobsite", "placement": "Immediately below Heading 2 #2", "purpose": "In-use contractor operation shot demonstrating the main feature discussed"},
+      {"index": 3, "slot": "detail", "placement": "Immediately below Heading 2 #5", "purpose": "Close-up mechanical, engine, hydraulic, cabin, attachment, or inspection detail"}
+    ],
+    "require_prompt_next_to_slot": true,
+    "require_hosting_link_below_image": true
+  },
+  "tone_rules": [
+    "Practical, safety-aware, authoritative contractor prose — zero marketing hype or AI cliches.",
+    "Open with a concrete jobsite scenario rather than generic filler like 'In today's fast-paced world...'.",
+    "Use clear 'Bold Label: explanation' specification lists and a 'Key takeaway:' callout at the end of every H2 section.",
+    "Include a realistic 'Consider a...' jobsite case scenario before the Conclusion.",
+    "Weave natural inline hyperlinks to the Pillar Guide, sibling Support blogs, and exact Product / Store #80100025 URLs."
+  ]
+}

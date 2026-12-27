@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ $docTitle }} — TYPHON Engineering Blog</title>
+    <title>{{ $docTitle }} — Official TYPHON Editorial Doc</title>
     @if(!empty($metaDescription))
         <meta name="description" content="{{ $metaDescription }}" />
     @endif
@@ -12,13 +12,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
     @php
         $meta = is_array($blogMeta ?? null) ? $blogMeta : [];
-        $category = strtoupper((string) ($meta['category'] ?? $draft->category ?? 'ENGINEERING GUIDE'));
-        $featuredImg = (string) ($meta['featured_image'] ?? '');
+        $blogRole = strtolower((string) ($meta['blog_role'] ?? 'support'));
+        $category = strtoupper((string) ($meta['category'] ?? $draft->category ?? ($blogRole === 'pillar' ? 'PILLAR GUIDE' : 'SUPPORT GUIDE')));
+        $pillarUrl = (string) ($meta['pillar_url'] ?? '');
         $wordCount = str_word_count(strip_tags((string) $renderedHtml));
         $readMin = (int) ($meta['reading_time_min'] ?? max(1, (int) round($wordCount / 210)));
-        $takeaways = is_array($meta['key_takeaways'] ?? null) ? $meta['key_takeaways'] : [];
-        $imgPrompts = is_array($meta['image_prompts'] ?? null) ? $meta['image_prompts'] : [];
-        $faqs = is_array($meta['faqs'] ?? null) ? $meta['faqs'] : [];
+        $imageSlots = is_array($meta['image_slots'] ?? null) ? $meta['image_slots'] : (is_array($meta['image_prompts'] ?? null) ? $meta['image_prompts'] : []);
+        $internalLinks = is_array($meta['internal_links'] ?? null) ? $meta['internal_links'] : [];
     @endphp
     <style>
         :root {
@@ -33,16 +33,15 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f3f6f4; color: var(--ink); line-height: 1.75; padding-bottom: 72px; }
-        h1, h2, h3, h4 { font-family: 'Space Grotesk', 'Manrope', sans-serif; letter-spacing: -0.025em; }
+        h1, h2, h3, h4 { font-family: 'Space Grotesk', 'Manrope', sans-serif; letter-spacing: -0.024em; }
 
-        /* Reading Progress Bar (skidsteers.online inspired) */
         .read-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; background: rgba(18,55,42,0.08); z-index: 90; }
         .read-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--forest) 0%, var(--amber) 60%, #dc2626 100%); transition: width 80ms linear; }
 
         .toolbar {
             position: sticky; top: 4px; z-index: 60;
             max-width: 980px; margin: 16px auto; padding: 10px 16px;
-            background: rgba(255,255,255,0.94); backdrop-filter: blur(14px);
+            background: rgba(255,255,255,0.95); backdrop-filter: blur(14px);
             border: 1px solid var(--line); border-radius: 14px;
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
             box-shadow: 0 12px 28px -18px rgba(15,23,42,0.22);
@@ -60,82 +59,94 @@
 
         .article-sheet {
             max-width: 980px; margin: 0 auto; background: #fff;
-            border: 1px solid var(--line); border-radius: 20px; overflow: hidden;
+            border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
             box-shadow: 0 24px 60px -30px rgba(15,23,42,0.18);
         }
 
-        /* Editorial Hero (kuvuo.net + groundripper.com style) */
         .art-hero {
-            padding: 46px 56px 36px;
+            padding: 40px 56px 28px;
             background: radial-gradient(65% 80% at 100% 0%, var(--sage) 0%, transparent 60%), linear-gradient(180deg, #ffffff 0%, #f8fbf9 100%);
             border-bottom: 1px solid var(--line);
         }
-        .eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 14px; }
+        .role-pill {
+            font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+            text-transform: uppercase; padding: 5px 11px; border-radius: 999px;
+        }
+        .role-pillar { background: var(--forest); color: #fbbf24; }
+        .role-support { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
         .eyebrow {
-            display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+            display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
             border: 1px solid var(--forest); color: var(--forest); background: #fff;
-            font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+            font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
         }
-        .eyebrow::before { content: ""; width: 7px; height: 7px; background: var(--amber); display: block; }
+        .eyebrow::before { content: ""; width: 6px; height: 6px; background: var(--amber); display: block; }
         .meta-chip { font-size: 12px; font-weight: 600; color: var(--muted); background: #f1f5f9; padding: 4px 10px; border-radius: 999px; }
-        .art-hero h1 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; color: var(--ink); margin-bottom: 14px; }
-        .art-lead { font-size: 16px; color: var(--muted); max-width: 780px; }
-        .featured-frame {
-            margin-top: 28px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line);
-            background: #fff; max-height: 440px; display: flex; align-items: center; justify-content: center;
-        }
-        .featured-frame img { width: 100%; max-height: 440px; object-fit: contain; background: #f8faf9; }
+        .art-hero h1 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; color: var(--ink); margin-bottom: 10px; }
+        .art-lead { font-size: 15px; color: var(--muted); max-width: 820px; }
 
-        .art-body-wrap { padding: 40px 56px 52px; }
-        @media (max-width: 720px) { .art-hero, .art-body-wrap { padding: 26px 20px; } }
+        .art-body-wrap { padding: 34px 56px 52px; }
+        @media (max-width: 720px) { .art-hero, .art-body-wrap { padding: 24px 18px; } }
 
-        /* Key Takeaways Box */
-        .takeaways-box {
-            background: var(--sage); border: 1px solid #c8ddd0; border-left: 5px solid var(--forest);
-            border-radius: 14px; padding: 22px 26px; margin-bottom: 32px;
-        }
-        .takeaways-box h2 { font-size: 17px; color: var(--forest); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
-        .takeaways-box ul { margin-left: 18px; display: grid; gap: 7px; font-size: 14.5px; color: #1e293b; }
-
-        /* Rich Article Prose */
+        /* Prose matching blog_template.docx exactly */
         .prose { font-size: 15.5px; color: #1e293b; }
-        .prose h2 { font-size: 24px; color: var(--forest); margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--sage); }
+        .prose h2 { font-size: 24px; color: var(--forest); margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--sage); }
         .prose h3 { font-size: 18px; color: var(--ink); margin: 22px 0 8px; }
         .prose p { margin-bottom: 15px; }
         .prose ul, .prose ol { margin: 10px 0 18px 22px; }
         .prose li { margin-bottom: 7px; }
-        /* Signature skidsteers.online highlighted internal product links */
         .prose a {
-            color: var(--crimson); font-weight: 700; text-decoration: underline;
-            text-decoration-color: rgba(185,28,28,0.4); text-underline-offset: 3px;
-            background: rgba(185,28,28,0.07); padding: 2px 6px; border-radius: 5px;
+            color: #1d4ed8; font-weight: 700; text-decoration: underline;
+            text-decoration-color: rgba(29,78,216,0.35); text-underline-offset: 3px;
         }
-        .prose a:hover { background: rgba(185,28,28,0.16); color: #7f1d1d; }
-        .prose table { width: 100%; border-collapse: collapse; margin: 22px 0; font-size: 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-        .prose th { background: var(--forest); color: #fff; text-align: left; padding: 11px 14px; font-family: 'Manrope', sans-serif; font-weight: 700; }
+        .prose a:hover { color: var(--crimson); }
+        .prose p.key-takeaway, .prose .callout-takeaway {
+            background: #f8fbf9; border: 1px solid #c8ddd0; border-left: 4px solid var(--forest);
+            padding: 13px 18px; border-radius: 10px; margin: 18px 0 22px; font-size: 14.5px; color: #0f172a;
+        }
+        .prose .callout-safety {
+            background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626;
+            padding: 13px 18px; border-radius: 10px; margin: 18px 0 22px; font-size: 14.5px;
+        }
+        .prose table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; border: 1px solid var(--line); }
+        .prose th { background: var(--forest); color: #fff; text-align: left; padding: 10px 14px; }
         .prose td { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-        .prose tr:nth-child(even) td { background: #f8fbf9; }
-        .prose .callout-takeaway { background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--amber); padding: 14px 18px; border-radius: 10px; margin: 20px 0; font-size: 14.5px; }
-        .prose .callout-safety { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; padding: 14px 18px; border-radius: 10px; margin: 20px 0; font-size: 14.5px; }
-        .prose .product-cta-card {
-            display: grid; grid-template-columns: 160px 1fr; gap: 20px; align-items: center;
-            background: var(--sage); border: 1px solid #c8ddd0; border-radius: 16px; padding: 18px 22px; margin: 26px 0;
-        }
-        .prose .product-cta-card img { width: 160px; height: 120px; object-fit: contain; background: #fff; border-radius: 10px; padding: 6px; border: 1px solid var(--line); }
-        @media (max-width: 640px) { .prose .product-cta-card { grid-template-columns: 1fr; } }
 
-        /* Editorial Image Prompts Panel (for WordPress / Graphic Team) */
-        .prompts-box {
-            margin-top: 38px; padding: 22px 24px; border-radius: 14px;
-            background: #f8fafc; border: 1px dashed #94a3b8;
+        /* INLINE IMAGE SLOT (Matches blog_template.docx: Image + Hosting Link + Copyable AI Prompt) */
+        .prose figure.blog-img-slot {
+            margin: 22px 0 26px; border: 1.5px dashed #94a3b8; border-radius: 14px;
+            background: #f8fafc; padding: 16px 18px;
         }
-        .prompts-box h3 { font-size: 15px; color: var(--ink); margin-bottom: 12px; }
-        .prompt-row { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 9px; font-size: 13px; color: #334155; }
-        .prompt-row strong { color: var(--forest); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; text-transform: uppercase; }
+        .prose figure.blog-img-slot img {
+            width: 100%; max-height: 390px; object-fit: contain; background: #fff;
+            border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px;
+        }
+        .prose figure.blog-img-slot .hosting-link-line {
+            font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #1d4ed8;
+            word-break: break-all; margin-bottom: 10px; padding: 6px 10px;
+            background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+        }
+        .prose figure.blog-img-slot .img-prompt-box {
+            background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--amber);
+            border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #1e293b;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+        }
+        .copy-prompt-btn {
+            flex-shrink: 0; background: var(--forest); color: #fff; border: 0;
+            padding: 6px 11px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+        }
+        .copy-prompt-btn:hover { background: var(--forest-mid); }
+
+        .cluster-panel {
+            margin-top: 36px; padding: 20px 24px; border-radius: 14px;
+            background: var(--sage); border: 1px solid #c8ddd0;
+        }
+        .cluster-panel h3 { font-size: 15px; color: var(--forest); margin-bottom: 10px; }
+        .cluster-list { list-style: none; display: grid; gap: 7px; font-size: 13.5px; }
 
         @media print {
             body { background: #fff; padding: 0; }
-            .toolbar, .read-progress, .prompts-box { display: none; }
+            .toolbar, .read-progress, .copy-prompt-btn { display: none; }
             .article-sheet { border: none; box-shadow: none; }
         }
     </style>
@@ -146,7 +157,8 @@
     <div class="toolbar">
         <a href="{{ route('n8n.blogs') }}" class="btn">← Back to Blogs Hub</a>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="copy-html-btn" onclick="copyWpHtml()" class="btn btn-amber">📋 Copy WordPress HTML</button>
+            <button type="button" id="copy-wp-btn" onclick="copyCleanWpHtml()" class="btn btn-amber">📋 Copy Clean WordPress HTML</button>
+            <button type="button" id="copy-doc-btn" onclick="copyFullDocHtml()" class="btn">📄 Copy Google Docs (with Prompts)</button>
             <a href="{{ route('n8n.drafts.docx', $draft) }}" class="btn btn-docx">⬇ Download .docx</a>
             <button type="button" onclick="window.print()" class="btn btn-forest">🖨 Print / PDF</button>
         </div>
@@ -155,47 +167,35 @@
     <article class="article-sheet">
         <header class="art-hero">
             <div class="eyebrow-row">
+                <span class="role-pill {{ $blogRole === 'pillar' ? 'role-pillar' : 'role-support' }}">
+                    {{ $blogRole === 'pillar' ? '★ OFFICIAL PILLAR GUIDE' : '↳ SUPPORT CLUSTER ARTICLE' }}
+                </span>
                 <span class="eyebrow">{{ $category }}</span>
                 <span class="meta-chip">{{ $readMin }} min read · {{ number_format($wordCount) }} words</span>
-                <span class="meta-chip">TYPHON Engineering Team</span>
                 <span class="meta-chip">{{ $draft->updated_at?->format('M d, Y') }}</span>
             </div>
             <h1>{{ $docTitle }}</h1>
             @if(!empty($metaDescription))
                 <p class="art-lead">{{ $metaDescription }}</p>
             @endif
-            @if($featuredImg !== '')
-                <div class="featured-frame">
-                    <img src="{{ $featuredImg }}" alt="{{ $docTitle }}" />
-                </div>
-            @endif
         </header>
 
         <div class="art-body-wrap">
-            @if(!empty($takeaways))
-                <section class="takeaways-box">
-                    <h2>Key Takeaways for Contractors</h2>
-                    <ul>
-                        @foreach($takeaways as $tk)
-                            <li>{{ $tk }}</li>
-                        @endforeach
-                    </ul>
-                </section>
-            @endif
-
             <div id="wp-article-body" class="prose">
                 {!! $renderedHtml !!}
             </div>
 
-            @if(!empty($imgPrompts))
-                <aside class="prompts-box">
-                    <h3>📸 3 Attached Product Image Prompts (WordPress Media / Studio Pack)</h3>
-                    @foreach($imgPrompts as $ip)
-                        <div class="prompt-row">
-                            <strong>{{ strtoupper((string) ($ip['slot'] ?? 'IMAGE')) }} @if(!empty($ip['sku'])) · SKU {{ $ip['sku'] }} @endif</strong><br />
-                            {{ $ip['prompt'] ?? '' }}
-                        </div>
-                    @endforeach
+            @if(!empty($internalLinks))
+                <aside class="cluster-panel">
+                    <h3>🔗 Official Pillar / Support Internal Link Map</h3>
+                    <ul class="cluster-list">
+                        @foreach($internalLinks as $lnk)
+                            <li>
+                                <strong style="text-transform:uppercase;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--forest);">[{{ $lnk['type'] ?? 'link' }}]</strong>
+                                {{ $lnk['anchor'] ?? '' }} → <a href="{{ $lnk['url'] ?? '#' }}" target="_blank" style="color:#1d4ed8;">{{ $lnk['url'] ?? '' }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
                 </aside>
             @endif
         </div>
@@ -208,12 +208,39 @@
             document.getElementById('rp-fill').style.width = p + '%';
         }, { passive: true });
 
-        function copyWpHtml() {
-            const html = document.getElementById('wp-article-body').innerHTML.trim();
-            navigator.clipboard.writeText(html).then(() => {
-                const b = document.getElementById('copy-html-btn');
-                b.textContent = '✓ Copied Ready-to-Post HTML!';
-                setTimeout(() => b.textContent = '📋 Copy WordPress HTML', 2200);
+        // Attach Copy Prompt buttons to every inline image slot
+        document.querySelectorAll('.img-prompt-box').forEach((box) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'copy-prompt-btn';
+            btn.textContent = 'Copy Prompt';
+            btn.onclick = () => {
+                const text = box.querySelector('.prompt-text')?.textContent?.trim() || box.textContent.replace('Copy Prompt', '').trim();
+                navigator.clipboard.writeText(text).then(() => {
+                    btn.textContent = '✓ Copied';
+                    setTimeout(() => btn.textContent = 'Copy Prompt', 1800);
+                });
+            };
+            box.appendChild(btn);
+        });
+
+        function copyCleanWpHtml() {
+            const clone = document.getElementById('wp-article-body').cloneNode(true);
+            // Strip editor prompt boxes & convert image slots cleanly to <img> + caption for WordPress publish
+            clone.querySelectorAll('.img-prompt-box, .copy-prompt-btn').forEach(el => el.remove());
+            navigator.clipboard.writeText(clone.innerHTML.trim()).then(() => {
+                const b = document.getElementById('copy-wp-btn');
+                b.textContent = '✓ Copied Clean WordPress HTML!';
+                setTimeout(() => b.textContent = '📋 Copy Clean WordPress HTML', 2200);
+            });
+        }
+
+        function copyFullDocHtml() {
+            const el = document.getElementById('wp-article-body');
+            navigator.clipboard.writeText(el.innerText.trim()).then(() => {
+                const b = document.getElementById('copy-doc-btn');
+                b.textContent = '✓ Copied for Google Docs!';
+                setTimeout(() => b.textContent = '📄 Copy Google Docs (with Prompts)', 2200);
             });
         }
     </script>

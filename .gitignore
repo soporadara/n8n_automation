@@ -18,6 +18,9 @@ All_update/kiuq-n8n/workflows/.removed_backup/
 /bootstrap/cache/*.php
 !/bootstrap/cache/.gitignore
 
+# Large local reference documents (>100MB GitHub limit)
+/blog_template.docx
+
 # OS & Editor Files
 .DS_Store
 Thumbs.db

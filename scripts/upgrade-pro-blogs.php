@@ -2,8 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Upgrade Drafts #37-#41 into Publication-Ready, Authority-Grade TYPHON TERROR XVII PRO Blogs
- * matching groundripper.com, kuvuo.net, skidsteers.online & minexcavator.com editorial standards.
+ * Generate 1 Official Pillar Guide (#37) + 4 Official Support Cluster Blogs (#38-#41)
+ * modeled 1-to-1 after `blog_template.docx` (84 audited TYPHON articles):
+ *   - 3 Inline Image Slots (under H1, H2 #2, H2 #5) with hosting URL (`https://img.miniexcavator.org/ebay/Blog/class1/27thDec/...`) + exact copyable AI Image Generation Prompt
+ *   - 6-7 H2 sections, bold `Key takeaway:` at the end of EVERY H2
+ *   - Natural inline Pillar <-> Support <-> Product internal links
+ *   - Real-world "Consider a..." contractor scenario, Conclusion, and 4-5 FAQs
  */
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -12,397 +16,450 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Models\Ai\AiDraft;
 
-$storeUrl = 'http://127.0.0.1:8095/generated-websites/framework/web4/index.html#ecwid-store';
-$imgYellow = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781804.jpg';
-$imgEngine = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781755.jpg';
-$imgBoom   = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874757156.jpg';
-$imgSpecs  = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874756236.jpg';
-$imgCanopy = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/869391129/6304346287.jpg';
-$imgHyd    = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781761.jpg';
+// Cluster URLs (Official Pillar + 4 Support Articles + Product Store)
+$urlStore    = 'https://miniexcavator.org/product/typhon-terror-xvii-pro-mini-excavator/';
+$urlPillar   = 'https://miniexcavator.org/typhon-terror-xvii-pro-complete-contractor-guide/';
+$urlSup1     = 'https://miniexcavator.org/typhon-terror-xvii-pro-kubota-d902-hydraulics/';
+$urlSup2     = 'https://miniexcavator.org/typhon-terror-xvii-pro-boom-swing-hydraulic-thumb/';
+$urlSup3     = 'https://miniexcavator.org/typhon-terror-xvii-pro-trailer-sizing-towing-safety/';
+$urlSup4     = 'https://miniexcavator.org/typhon-terror-xvii-pro-maintenance-access-service-intervals/';
+
+// Real CloudFront reference previews (while user generates custom webp banners for img.miniexcavator.org)
+$refYellow = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781804.jpg';
+$refEngine = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781755.jpg';
+$refBoom   = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874757156.jpg';
+$refSpecs  = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874756236.jpg';
+$refCanopy = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/869391129/6304346287.jpg';
+$refHyd    = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781761.jpg';
+$refPilot  = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846532763/5874781773.jpg';
+$refBlue   = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846539503/5874802223.jpg';
+$refRed    = 'https://d2j6dbq0eux0bg.cloudfront.net/images/80100025/products/846539501/5874805308.jpg';
+
+$slotHtml = function (int $idx, string $hostingUrl, string $prompt, string $previewSrc, string $alt): string {
+    $num = str_pad((string) $idx, 2, '0', STR_PAD_LEFT);
+    return <<<HTML
+<figure class="blog-img-slot" data-slot="{$num}">
+  <img src="{$previewSrc}" alt="{$alt}" loading="lazy" />
+  <div class="hosting-link-line"><strong>Image {$num} Hosting Link:</strong> <a href="{$hostingUrl}" target="_blank" rel="noopener">{$hostingUrl}</a></div>
+  <div class="img-prompt-box">
+    <div><strong>🎨 AI Image {$num} Prompt:</strong> <span class="prompt-text">{$prompt}</span></div>
+  </div>
+</figure>
+HTML;
+};
 
 $blogs = [
+    // =========================================================================
+    // DRAFT #37 — OFFICIAL PILLAR GUIDE
+    // =========================================================================
     37 => [
-        'seo_title'        => 'What Contractors Should Know Before Buying a TYPHON TERROR XVII PRO Mini Excavator',
-        'slug'             => 'what-contractors-should-know-before-buying-typhon-terror-xvii-pro',
-        'category'         => 'BUYING GUIDE',
-        'meta_description' => 'Practical contractor buying guide comparing the TYPHON TERROR XVII PRO Canopy ($11,999) and Prestige A/C Cabin ($13,499): Kubota D902 engine, towing weight, hydraulics, and single-season ROI.',
-        'reading_time_min' => 8,
-        'featured_image'   => $imgYellow,
-        'key_takeaways'    => [
-            'Choose the 3,800 lb Canopy PRO (TYPH-1701G/B Pro · $11,999) for tight overhead clearances and lower tow weight, or step up to the 4,000 lb Prestige A/C Cabin (TYPH-1702Y/R/B/G Pro · $13,499) for year-round climate control.',
-            'Both editions run the EPA-certified Japanese Kubota D902 3-cylinder water-cooled diesel (15.8 HP rated / 20.4 HP peak) with zero DEF fluid and zero DPF regeneration.',
-            'Standard jobsite equipment includes an 86.5-inch dig depth, 14 kN digging force, independent boom swing, hydraulic oil cooler, 16-inch toothed bucket, and factory hydraulic thumb.',
-            'For crews renting a 1.8–2.0 ton mini excavator at $325–$425/day, ownership typically hits break-even inside 30 to 40 billed workdays—often within a single spring/summer season.',
+        'blog_role'        => 'pillar',
+        'pillar_url'       => $urlPillar,
+        'seo_title'        => 'Complete Contractor Guide to the TYPHON TERROR XVII PRO Mini Excavator: Specs, Engine, Hydraulics & ROI',
+        'slug'             => 'typhon-terror-xvii-pro-complete-contractor-guide',
+        'category'         => 'PILLAR GUIDE',
+        'meta_description' => 'Official contractor pillar guide covering the TYPHON TERROR XVII PRO Canopy ($11,999) and Prestige A/C Cabin ($13,499): EPA Kubota D902 engine, 2,610 PSI hydraulics, boom swing, trailer sizing, maintenance, and payback math.',
+        'reading_time_min' => 10,
+        'featured_image'   => $refYellow,
+        'image_slots'      => [
+            ['index' => 1, 'slot' => 'hero', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-01.webp', 'prompt' => '16:9 photorealistic commercial jobsite photograph of a yellow TYPHON TERROR XVII PRO Prestige 4,000 lb enclosed A/C cabin mini excavator with hydraulic thumb and 16-inch toothed bucket digging a clean residential utility trench in morning sunlight, crisp editorial depth of field, no text overlays.'],
+            ['index' => 2, 'slot' => 'jobsite', 'sku' => 'TYPH-1701G Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-02.webp', 'prompt' => '16:9 editorial comparison jobsite scene showing an army-green 3,800 lb open-canopy TYPHON TERROR XVII PRO mini excavator excavating a drainage trench next to a landscaped fence with independent boom swing engaged, crisp natural lighting, no watermarks.'],
+            ['index' => 3, 'slot' => 'detail', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-03.webp', 'prompt' => '16:9 close-up mechanical photography of the open rear service hood on a compact mini excavator revealing the clean 3-cylinder Kubota D902 diesel engine, hydraulic oil cooler, and braided hydraulic lines in a clean shop setting, no text.'],
         ],
-        'image_prompts' => [
-            ['slot' => 'hero', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Clean studio three-quarter shot of the yellow TYPHON TERROR XVII PRO Prestige 4,000 lb enclosed A/C cabin mini excavator with steel hydraulic thumb and 16-inch bucket on neutral architectural concrete.'],
-            ['slot' => 'jobsite', 'sku' => 'TYPH-1701G Pro', 'prompt' => 'Contractor trenching a 4-foot residential utility line alongside a stone foundation using an army-green TYPHON TERROR XVII PRO Canopy mini excavator in crisp morning light.'],
-            ['slot' => 'detail', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Close-up editorial photograph of the open rear service hood showing the 3-cylinder Kubota D902 diesel engine, hydraulic oil cooler, and color-coded maintenance points.'],
+        'internal_links'   => [
+            ['type' => 'product', 'anchor' => 'TYPHON TERROR XVII PRO mini excavator', 'url' => $urlStore],
+            ['type' => 'support', 'anchor' => 'Kubota D902 diesel and 2,610 PSI hydraulics guide', 'url' => $urlSup1],
+            ['type' => 'support', 'anchor' => 'independent boom swing and hydraulic thumb trenching guide', 'url' => $urlSup2],
+            ['type' => 'support', 'anchor' => 'trailer sizing and 4-point tie-down safety checklist', 'url' => $urlSup3],
+            ['type' => 'support', 'anchor' => '50/250/500-hour preventive maintenance schedule', 'url' => $urlSup4],
         ],
-        'faqs' => [
-            ['q' => 'Is $1,500 worth upgrading from Canopy PRO ($11,999) to Prestige A/C Cabin ($13,499)?', 'a' => 'If your crew works in 90°F+ summers, rain, dust, or winter utility repairs, the Prestige A/C & Heater cabin pays for itself in operator productivity within a few weeks. Canopy PRO is better if you frequently work under low orchard branches, carports, or need to trim 200 lbs off trailer weight.'],
-            ['q' => 'Does the Kubota D902 diesel require DEF or emissions regen?', 'a' => 'No. Because the EPA Kubota D902 operates below the 25 HP Tier 4 threshold, there is no DEF tank, no DPF filter, and zero forced regeneration downtime.'],
-            ['q' => 'How is a TERROR XVII PRO delivered across the United States?', 'a' => 'Units complete a 24-point hydraulic and cold-start inspection at 2522 S Malt Ave., Commerce, CA 90040 before insured flatbed or liftgate dispatch across all 48 contiguous states.'],
-            ['q' => 'What warranty and parts support come with direct purchase?', 'a' => 'Every new unit carries a 1-Year Commercial Parts Warranty backed by stocked US replacement filters, rubber tracks, hydraulic hoses, pins, and direct California technical support.'],
-        ],
-        'article_html' => <<<HTML
-<p>Moving up from a 1-ton micro digger into the <strong>1.7-to-1.9 ton commercial class</strong> is the single highest-leverage upgrade most plumbing, electrical, irrigation, and landscaping contractors make. While 2,000 lb micro excavators excel at slipping through 34-inch backyard gates, they often bounce on compacted clay, stall in rocky soil, and max out under 65 inches of digging depth.</p>
+        'article_html'     =>
+            $slotHtml(1, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-01.webp', '16:9 photorealistic commercial jobsite photograph of a yellow TYPHON TERROR XVII PRO Prestige 4,000 lb enclosed A/C cabin mini excavator with hydraulic thumb and 16-inch toothed bucket digging a clean residential utility trench in morning sunlight, crisp editorial depth of field, no text overlays.', $refYellow, 'TYPHON TERROR XVII PRO Prestige Mini Excavator')
+            . <<<HTML
+<p>Stepping onto a tight residential property with a utility trench, footing line, or stump removal on the schedule forces an immediate equipment decision. A 1-ton micro digger can slip through a narrow gate, yet it often bounces in dense clay, tops out shallow, and slows down when roots or gravel appear. A 5-ton excavator has plenty of force, yet it requires a heavy trailer, tears up finished lawns, and rarely fits between neighboring houses. That operational gap is exactly where the <a href="{$urlStore}">TYPHON TERROR XVII PRO mini excavator</a> earns its keep.</p>
 
-<p>The <a href="{$storeUrl}">TYPHON TERROR XVII PRO series</a> sits right in the commercial sweet spot: <strong>3,800 to 4,000 lbs of grounded operating weight</strong>, a genuine EPA-certified Japanese <strong>Kubota D902 3-cylinder diesel engine</strong>, <strong>2,610 PSI hydraulic pilot controls</strong>, and an <strong>86.5-inch (~7.2 ft) digging depth</strong>—while still hauling cleanly behind a standard 3/4-ton pickup and 7,000–10,000 lb tandem trailer.</p>
+<p>Built in the 3,800 to 4,000 lb commercial class, the TERROR XVII PRO pairs an EPA-certified Japanese Kubota D902 three-cylinder diesel engine with 2,610 PSI hydraulic pilot controls, independent boom swing, a hydraulic oil cooler, and a factory hydraulic thumb. Contractors can configure either the 3,800 lb open Canopy PRO (\$11,999 direct) or the 4,000 lb enclosed Prestige A/C Cabin (\$13,499 direct) depending on climate, clearance, and trailer capacity.</p>
 
-<h2>1. Canopy PRO (\$11,999) vs. Prestige A/C Cabin (\$13,499): Side-by-Side</h2>
-<p>Before selecting a SKU in <a href="{$storeUrl}">Store #80100025</a>, decide whether your crew benefits more from open 360-degree sightlines or a climate-controlled glass cab. Mechanically, both editions share the exact same Kubota D902 engine, 14 kN digging force, boom swing geometry, and hydraulic oil cooler.</p>
+<p>This pillar guide brings together the mechanical specifications, hydraulic performance, attachment versatility, towing requirements, and service checkpoints contractors need before adding a TERROR XVII PRO to their fleet—with links to dedicated technical breakdowns for every subsystem.</p>
 
-<table>
-  <thead>
-    <tr><th>Specification</th><th>TERROR XVII PRO Canopy (TYPH-1701)</th><th>TERROR XVII PRO Prestige (TYPH-1702)</th></tr>
-  </thead>
-  <tbody>
-    <tr><td><strong>Direct Factory Price</strong></td><td><strong>\$11,999</strong> (Green, Blue)</td><td><strong>\$13,499</strong> (Yellow, Red, Blue, Green)</td></tr>
-    <tr><td><strong>Operating Weight</strong></td><td>3,800 lb (1.7–1.8 Ton)</td><td>4,000 lb (1.9 Ton)</td></tr>
-    <tr><td><strong>Operator Station</strong></td><td>Open ROPS Canopy · Fast step-in/step-out</td><td>Enclosed Glass Cabin · Factory A/C &amp; Heater</td></tr>
-    <tr><td><strong>Engine</strong></td><td colspan="2">EPA Kubota D902 3-Cylinder Water-Cooled Diesel (15.8 HP Rated / 20.4 HP Peak · No DEF)</td></tr>
-    <tr><td><strong>Hydraulic System</strong></td><td colspan="2">2,610 PSI (18 MPa) · Pilot Joysticks · Hydraulic Oil Cooler · Dual Aux Lines</td></tr>
-    <tr><td><strong>Standard Package</strong></td><td colspan="2">16" Toothed Bucket · Hydraulic Thumb · Independent Boom Swing · Backfill Dozer Blade</td></tr>
-  </tbody>
-</table>
-
-<div class="callout-takeaway"><strong>Key Takeaway:</strong> If one operator stays in the seat for 6–8 hours trenching in sun, wind, or cold rain, the <strong>\$1,500 Prestige A/C upgrade</strong> is an immediate productivity win. If your work involves hopping out every 5 minutes to shoot laser grade in tight residential yards, the <strong>Canopy PRO (\$11,999)</strong> keeps ingress fast and overhead clearance lower.</div>
-
-<h2>2. Why the EPA Kubota D902 Diesel Changes Ownership Economics</h2>
-<p>Small air-cooled gas excavators are loud, run hot in summer clay, and vibrate operators into fatigue by lunchtime. By contrast, the <strong>Kubota D902</strong> is a liquid-cooled, indirect-injection 3-cylinder commercial diesel trusted worldwide across compact construction equipment, generators, and utility tractors.</p>
+<h2>Choosing Between Canopy PRO (\$11,999) and Prestige A/C Cabin (\$13,499)</h2>
+<p>Both configurations share the exact same powertrain, hydraulic pump pressure, 14 kN bucket breakout force, and 86.5-inch digging depth. The real decision comes down to how your crew works through an eight-hour shift and what overhead clearances you encounter most often.</p>
+<p>The <strong>Canopy PRO (TYPH-1701G / TYPH-1701B · 3,800 lb)</strong> favors fast ingress and egress when a solo contractor hops off the seat every few minutes to check laser grade, lay conduit, or speak with a homeowner. Its open ROPS frame removes glass glare, trims 200 pounds off trailer weight, and navigates low tree limbs or carports more easily.</p>
+<p>The <strong>Prestige Edition (TYPH-1702Y / R / B / G · 4,000 lb)</strong> adds a fully enclosed glass cabin with factory air conditioning, cabin heater, and reinforced boom hose shielding. When one operator runs trenches all day in 98°F heat, blowing dust, or cold rain, climate control directly protects focus and daily linear footage.</p>
 <ul>
-  <li><strong>Zero Emissions Headaches:</strong> Rated under 25 HP, the D902 meets EPA standards without Diesel Exhaust Fluid (DEF), particulate traps (DPF), or forced regen cycles that lock out jobsite machines.</li>
-  <li><strong>All-Day Fuel Economy:</strong> Typical trenching workloads burn roughly 0.5 to 0.8 gallons of off-road diesel per hour—allowing a full day on a single tank.</li>
-  <li><strong>Parts Availability Anywhere in the USA:</strong> Standard oil, fuel, and air filters are stocked locally at Kubota dealers and nationwide through TYPHON's Commerce, California warehouse.</li>
+  <li><strong>Canopy PRO SKUs:</strong> TYPH-1701G Pro (Army Green) and TYPH-1701B Pro (Cobalt Blue) at \$11,999 direct.</li>
+  <li><strong>Prestige A/C Cabin SKUs:</strong> TYPH-1702Y Pro (Yellow), TYPH-1702R Pro (Red), TYPH-1702B Pro (Blue), and TYPH-1702G Pro (Green) at \$13,499 direct.</li>
+  <li><strong>Shared Core Geometry:</strong> 86.0–86.5 in max digging depth, 14 kN digging force, independent boom swing, and standard 16-inch bucket with hydraulic thumb.</li>
 </ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Pick the \$11,999 Canopy PRO for rapid solo step-in/step-out jobs and lower height clearances, or invest the extra \$1,500 in the \$13,499 Prestige A/C Cabin whenever operators spend full shifts in heat, rain, dust, or winter cold.</p>
 
-<h2>3. Rental Math vs. Direct Ownership Payback</h2>
-<p>In most US metro markets, renting a 1.8–2.0 ton mini excavator with a hydraulic thumb costs <strong>\$325 to \$425 per day</strong> plus \$150–\$225 in round-trip delivery fees, damage waivers, and refueling charges. That puts a single 2-day utility trenching job near \$900 before your crew even bills labor.</p>
-<p>At <strong>\$11,999 direct</strong> (Canopy) or <strong>\$13,499 direct</strong> (Prestige A/C), owning a TERROR XVII PRO typically reaches full payback inside <strong>30 to 40 working days</strong>. Beyond break-even, every trench, footing, septic line, and stump removal drops straight to your company's net margin—and you never lose a morning waiting on a rental yard truck.</p>
+<h2>Engine Reliability and Zero-DEF Operating Costs</h2>
+HTML
+            . $slotHtml(2, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-02.webp', '16:9 editorial comparison jobsite scene showing an army-green 3,800 lb open-canopy TYPHON TERROR XVII PRO mini excavator excavating a drainage trench next to a landscaped fence with independent boom swing engaged, crisp natural lighting, no watermarks.', $refCanopy, 'TYPHON TERROR XVII PRO Canopy Operating on Residential Lot')
+            . <<<HTML
+<p>Powering a 4,000 lb excavator with an under-sized single-cylinder gas motor creates high vibration, rapid heat soak, and sluggish multi-function hydraulics. TYPHON equips the TERROR XVII PRO with the liquid-cooled <strong>EPA Kubota D902</strong> 3-cylinder diesel delivering 15.8 HP rated at 2,200 RPM and 20.4 HP peak. Because output stays below the 25 HP emissions threshold, the engine requires zero Diesel Exhaust Fluid (DEF) and zero DPF regeneration cycles.</p>
+<p>On real trenching shifts, contractors typically see fuel consumption around 0.5 to 0.8 gallons of diesel per hour, keeping daily operating cost predictable while allowing routine filters to be sourced anywhere in the United States. For a deeper look at engine recovery, pressure curves, and cooling behavior, read our dedicated <a href="{$urlSup1}">Kubota D902 diesel and 2,610 PSI hydraulics guide</a>.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> The water-cooled EPA Kubota D902 delivers steady low-RPM torque for hydraulic loads while avoiding DEF fluid, DPF filters, and emissions regen downtime.</p>
 
-<div class="product-cta-card">
-  <img src="{$imgYellow}" alt="TYPHON TERROR XVII PRO Prestige Yellow" />
-  <div>
-    <h3 style="margin:0 0 6px;">Compare All 6 In-Stock TERROR XVII PRO SKUs</h3>
-    <p style="margin:0 0 10px;font-size:14px;">Inspect Yellow, Red, Blue, and Army Green editions direct from our Commerce, CA warehouse (2522 S Malt Ave) with 48-state insured freight and a 1-Year Commercial Parts Warranty.</p>
-    <a href="{$storeUrl}">Open Live TYPHON Store #80100025 →</a>
-  </div>
-</div>
+<h2>Hydraulic Precision, Oil Cooling, and Pilot Controls</h2>
+<p>Digging around unmarked lawn irrigation, shallow fiber lines, or clay sewer laterals demands smooth feathering—not jerky mechanical levers. The TERROR XVII PRO uses <strong>hydraulic pilot joysticks</strong> paired with a <strong>2,610 PSI (18 MPa)</strong> hydraulic circuit and a dedicated <strong>hydraulic oil cooler</strong>.</p>
+<p>Oil temperature management matters far more than brochure peak numbers. During back-to-back summer shifts or extended auger work, uncooled hydraulic tanks quickly overheat, thinning AW-46 oil and accelerating seal wear. The integrated cooler keeps cycle times crisp from 7:00 AM through late afternoon.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Pilot joystick controls give millimeter-level grading feel around live utilities, while the factory hydraulic oil cooler protects pump pressure and cylinder seals during full-day workloads.</p>
 
-<h2>4. Five Pre-Purchase Checkpoints Before Ordering</h2>
-<ol>
-  <li><strong>Verify Gate &amp; Alley Clearances:</strong> Measure your tightest recurring residential gate width and overhead tree/carport height before choosing Canopy vs. Enclosed Cabin.</li>
-  <li><strong>Match Your Trailer GVWR:</strong> Plan for a <strong>7,000 lb to 10,000 lb tandem-axle trailer</strong> with electric brakes so you can haul the 4,000 lb excavator plus spare buckets and an auger legally.</li>
-  <li><strong>Order Narrow Buckets Up Front:</strong> Every unit includes a 16-inch bucket and hydraulic thumb, but adding an 8-inch or 12-inch trenching bucket on the same pallet saves hundreds in separate LTL freight.</li>
-  <li><strong>Check Unloading Access:</strong> Have a commercial loading dock, forklift, or request a liftgate/rollback delivery when scheduling with Commerce, CA Logistics (<strong>+1 626-389-2472</strong>).</li>
-  <li><strong>Inspect Upon Arrival:</strong> Walk the machine for shipping integrity, verify engine oil and AW-46 hydraulic sight glass levels, and grease every boom/dipper pin before first dig.</li>
-</ol>
+<h2>Tight-Space Trenching With Boom Swing and Attachments</h2>
+<p>Standard equipment on every TERROR XVII PRO includes a 16-inch toothed bucket, a front backfill dozer blade, <strong>independent left/right boom swing</strong>, a <strong>factory hydraulic thumb</strong>, and dual auxiliary hydraulic lines. Boom swing allows operators to park parallel to a house wall, fence, or driveway curb and offset the boom to cut a straight trench inches from the structure.</p>
+<p>Pairing those auxiliary lines with an 8-inch or 12-inch narrow trenching bucket, a 24-inch toothless grading bucket, a hydraulic earth auger, or a compact concrete breaker turns one machine into a multi-trade revenue tool. Explore exact bucket widths and auxiliary pressure tips in our <a href="{$urlSup2}">independent boom swing and hydraulic thumb trenching guide</a>.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Independent boom swing and standard dual auxiliary plumbing let one 4,000 lb excavator handle flush-wall trenching, boulder placement, post-hole drilling, and concrete demolition.</p>
 
-<div class="callout-safety"><strong>Safety Note:</strong> Always call <strong>811</strong> before excavating any residential or commercial property. Never exceed rated trailer tie-down loads, and always lower the backfill dozer blade to stabilize the undercarriage before slewing heavy loads perpendicular to the tracks.</div>
+<h2>Towing Weight, Trailer Selection, and Daily Safety</h2>
+HTML
+            . $slotHtml(3, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIPillar-03.webp', '16:9 close-up mechanical photography of the open rear service hood on a compact mini excavator revealing the clean 3-cylinder Kubota D902 diesel engine, hydraulic oil cooler, and braided hydraulic lines in a clean shop setting, no text.', $refEngine, 'Kubota D902 Engine Service Bay Access')
+            . <<<HTML
+<p>Mobility without a CDL Class A tractor is a major profit driver in residential contracting. However, safe transport still requires matching your trailer payload honestly. Between a 4,000 lb Prestige A/C machine, two extra buckets, a hydraulic auger, and Grade-70 tie-down chains, cargo weight easily reaches 4,600 to 4,800 pounds before adding the trailer's own empty weight.</p>
+<p>A <strong>7,000 lb to 10,000 lb GVWR tandem-axle equipment trailer</strong> with working electric brakes and four independent Grade-70 chains provides legal capacity and stable highway braking. Review exact tongue-weight targets, ramp loading order, and 811 safety checks in our <a href="{$urlSup3}">trailer sizing and 4-point tie-down safety checklist</a>.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Budget for a 7,000–10,000 lb tandem-axle trailer and four Grade-70 transport chains so you haul the TERROR XVII PRO plus attachments with proper braking margin.</p>
+
+<h2>Service Access, Preventive Maintenance, and Ownership ROI</h2>
+<p>Long excavator lifespan depends on how quickly an operator can complete morning checks. A swing-open rear engine hood exposes the Kubota oil dipstick, fuel/water separator, air filter, radiator screen, and battery without removing side body panels. Following daily 10-hour pin greasing, the crucial 50-hour break-in fluid change, and 250/500-hour intervals keeps hydraulics tight for thousands of hours—detailed step by step in our <a href="{$urlSup4}">50/250/500-hour preventive maintenance schedule</a>.</p>
+<p>From a cash-flow standpoint, renting a comparable 1.8–2.0 ton mini excavator with a hydraulic thumb runs \$325 to \$425 per day plus round-trip haul fees. At \$11,999 to \$13,499 direct from Commerce, California (2522 S Malt Ave., 48-state insured freight, 1-Year Commercial Parts Warranty), most active plumbing and landscaping crews reach full payback in 30 to 40 billed workdays.</p>
+<p>Consider a residential plumbing and septic contractor in Texas replacing three-day-a-week rental machines. After factoring \$1,050/week in rental invoices and lost morning delivery wait times, the owner purchased a Yellow Prestige A/C unit (TYPH-1702Y Pro) along with an 8-inch trenching bucket on one freight pallet. Within four months of residential sewer and water-main jobs, the machine covered its purchase price while giving the crew immediate dispatch flexibility for emergency weekend repairs.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Accessible daily maintenance keeps operating costs low, and direct factory pricing typically achieves break-even inside 30 to 40 billed days compared to local equipment rentals.</p>
 
 <h2>Conclusion</h2>
-<p>The TYPHON TERROR XVII PRO eliminates the traditional trade-off between affordable compact equipment and commercial-grade Japanese diesel performance. Whether you choose the nimble <strong>\$11,999 Canopy PRO</strong> or the all-season <strong>\$13,499 Prestige A/C Cabin</strong>, you get zero-DEF Kubota D902 dependability, boom swing precision, and direct California warehouse support ready for immediate jobsite revenue.</p>
+<p>The TYPHON TERROR XVII PRO fills the exact gap between under-powered micro excavators and heavy, hard-to-trailer 5-ton machines. With 3,800 to 4,000 lbs of grounded stability, an EPA Kubota D902 diesel requiring zero DEF, 2,610 PSI hydraulic pilot controls, an integrated hydraulic oil cooler, boom swing, and a factory hydraulic thumb, it arrives ready for real contractor production. Choosing the Canopy PRO or Prestige A/C Cabin based on your climate and clearance needs—and pairing it with proper tandem trailer transport, narrow buckets, and disciplined 50/250/500-hour service—sets up years of dependable jobsite return.</p>
 
 <h2>Frequently Asked Questions</h2>
-<h3>Does the TYPHON TERROR XVII PRO include a hydraulic thumb?</h3>
-<p>Yes. A factory-installed hydraulic thumb, 16-inch toothed digging bucket, independent boom swing, hydraulic oil cooler, and front dozer blade ship standard.</p>
-<h3>Can I inspect or pick up my machine in person?</h3>
-<p>Yes. Walk-in inspections and trailer pickups are welcome at <strong>2522 S Malt Ave., Commerce, CA 90040</strong>. Call Sales at <strong>+1 (213) 214-2203</strong> to confirm your preferred color SKU is staged.</p>
-<h3>What attachments work with the dual auxiliary hydraulic lines?</h3>
-<p>Standard auxiliary plumbing supports hydraulic thumbs, post-hole augers, hydraulic concrete breakers, ripper teeth, root rakes, and mechanical or hydraulic quick couplers.</p>
+<p><strong>What is the main difference between TERROR XVII PRO Canopy (\$11,999) and Prestige A/C Cabin (\$13,499)?</strong><br />Both share the EPA Kubota D902 diesel engine, 2,610 PSI hydraulic system, 14 kN digging force, 86.5-inch dig depth, boom swing, and hydraulic thumb. The 4,000 lb Prestige edition adds a fully enclosed glass cabin with factory air conditioning, cabin heater, and reinforced boom hose protection, whereas the 3,800 lb Canopy PRO offers open 360-degree visibility and quicker entry/exit.</p>
+<p><strong>Does the Kubota D902 engine require DEF fluid or DPF regeneration?</strong><br />No. Because the EPA-certified Kubota D902 operates under 25 HP, it does not use Diesel Exhaust Fluid (DEF) or a Diesel Particulate Filter (DPF), eliminating regeneration lockouts and expensive emissions sensor repairs.</p>
+<p><strong>How deep can the TYPHON TERROR XVII PRO dig?</strong><br />Maximum digging depth reaches 86.0 to 86.5 inches (roughly 7.2 feet), allowing crews to dig frost-line water mains, electrical conduits, footing trenches, and French drains cleanly without benching down.</p>
+<p><strong>Where do machines ship from, and can I inspect one in person?</strong><br />Every machine undergoes a 24-point hydraulic and cold-start inspection at TYPHON's Commerce, California warehouse (2522 S Malt Ave., Commerce, CA 90040) before insured 48-state freight shipping. Walk-in inspections and local pickups are welcome by calling Sales at +1 (213) 214-2203 or Logistics at +1 (626) 389-2472.</p>
 HTML,
     ],
 
+    // =========================================================================
+    // DRAFT #38 — SUPPORT ARTICLE #1 (ENGINE & HYDRAULICS)
+    // =========================================================================
     38 => [
-        'seo_title'        => 'Inside the TYPHON TERROR XVII PRO: Kubota D902 Engine, Boom Swing & 2,610 PSI Hydraulics',
-        'slug'             => 'typhon-terror-xvii-pro-kubota-d902-engine-boom-swing-hydraulics',
+        'blog_role'        => 'support',
+        'pillar_url'       => $urlPillar,
+        'seo_title'        => 'How the Kubota D902 Diesel and 2,610 PSI Hydraulics Power the TYPHON TERROR XVII PRO Under Load',
+        'slug'             => 'typhon-terror-xvii-pro-kubota-d902-hydraulics',
         'category'         => 'HYDRAULICS & ENGINE',
-        'meta_description' => 'Engineering deep dive into the TYPHON TERROR XVII PRO Kubota D902 3-cylinder diesel, 2,610 PSI pilot hydraulic circuit, hydraulic oil cooler, 14 kN digging force, and independent boom swing.',
-        'reading_time_min' => 7,
-        'featured_image'   => $imgEngine,
-        'key_takeaways'    => [
-            'The EPA Kubota D902 3-cylinder water-cooled diesel delivers 15.8 HP rated (20.4 HP peak) with smooth, low-vibration torque and zero DEF/DPF systems.',
-            'Operating pressure of 2,610 PSI (18 MPa) paired with 14 kN bucket breakout force cuts cleanly through dense clay, caliche, and root-bound soil.',
-            'A dedicated hydraulic oil cooler keeps AW-46 hydraulic fluid within optimal viscosity during continuous 8-hour summer shifts.',
-            'True hydraulic pilot joysticks and independent left/right boom swing allow millimeter-level feathering right next to foundations and live utilities.',
-        ],
-        'image_prompts' => [
-            ['slot' => 'hero', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Technical engineering studio angle of the TYPHON TERROR XVII PRO with rear service hood open showing the EPA Kubota D902 diesel powerplant.'],
-            ['slot' => 'jobsite', 'sku' => 'TYPH-1702B Pro', 'prompt' => 'Blue TYPHON TERROR XVII PRO Prestige demonstrating full independent boom swing digging a clean utility trench 3 inches parallel to a concrete retaining wall.'],
-            ['slot' => 'detail', 'sku' => 'TYPH-1702R Pro', 'prompt' => 'Macro mechanical detail of hydraulic pilot joystick controls, braided steel boom hose shielding, and dual auxiliary quick-connect couplers.'],
-        ],
-        'faqs' => [
-            ['q' => 'Why does a hydraulic oil cooler matter on a 4,000 lb mini excavator?', 'a' => 'Without a dedicated cooler, continuous summer trenching or running an auger/breaker pushes hydraulic oil past 180°F, thinning the fluid, slowing cycle times, and accelerating cylinder seal wear.'],
-            ['q' => 'What is the advantage of hydraulic pilot joysticks over direct mechanical levers?', 'a' => 'Pilot controls use low-pressure servo oil to feather the main spool valves smoothly—giving operators effortless, precise multi-function boom + stick + bucket grading without hand fatigue.'],
-            ['q' => 'How deep can the TERROR XVII PRO dig?', 'a' => 'Maximum digging depth reaches 86.0 to 86.5 inches (approximately 7.2 feet), covering frost-line water mains, sewer laterals, and footing trenches across most US climates.'],
-        ],
-        'article_html' => <<<HTML
-<p>When experienced operators test a compact excavator, they don't look at paint—they judge three mechanical subsystems within the first five minutes: <strong>engine recovery under load</strong>, <strong>hydraulic feathering smoothness</strong>, and <strong>heat management after two hours of continuous digging</strong>.</p>
-
-<p>Here is an engineering breakdown of how the <a href="{$storeUrl}">TYPHON TERROR XVII PRO &amp; Prestige</a> powertrain and hydraulic circuit perform on real contractor jobsites.</p>
-
-<h2>1. Powertrain: EPA Kubota D902 3-Cylinder Water-Cooled Diesel</h2>
-<p>At the rear of the upper structure sits the <strong>Kubota D902</strong>—an 898cc, 3-cylinder, liquid-cooled Japanese diesel delivering <strong>15.8 HP rated at 2,200 RPM and 20.4 HP peak</strong>. Unlike single-cylinder gas engines that scream at 3,600 RPM and drop speed the instant a bucket hits hardpan, the 3-cylinder D902 maintains steady hydraulic pump RPM under heavy curling loads.</p>
-<ul>
-  <li><strong>Water-Cooled Thermal Stability:</strong> Pressurized radiator cooling prevents hot-soak vapor lock and cylinder scoring during 95°F–105°F summer shifts.</li>
-  <li><strong>Glow-Plug Cold Starts:</strong> Rapid pre-heat glow plugs deliver dependable sub-freezing morning starts on winter utility jobs.</li>
-  <li><strong>Zero Aftertreatment Complexity:</strong> Below 25 HP means zero DEF injectors, zero NOx sensors, and zero DPF soot-burn lockouts.</li>
-</ul>
-
-<h2>2. Hydraulics: 2,610 PSI Circuit, Pilot Joysticks &amp; Dedicated Oil Cooler</h2>
-<p>Horsepower only turns into productive trenching when matched with responsive hydraulics. The TERROR XVII PRO runs a <strong>2,610 PSI (18 MPa)</strong> hydraulic system producing <strong>14 kN of bucket breakout force</strong>—enough to peel compacted gravel, sever 3-inch roots, and pry concrete slabs cleanly.</p>
-
-<table>
-  <thead>
-    <tr><th>Hydraulic Subsystem</th><th>TERROR XVII PRO Engineering Spec</th><th>Jobsite Contractor Benefit</th></tr>
-  </thead>
-  <tbody>
-    <tr><td><strong>System Pressure</strong></td><td>2,610 PSI (18 MPa)</td><td>14 kN bucket breakout force for clay, roots &amp; hardpan</td></tr>
-    <tr><td><strong>Thermal Control</strong></td><td>Dedicated Hydraulic Oil Cooler</td><td>Prevents oil thinning &amp; sluggish cycles on 8-hour shifts</td></tr>
-    <tr><td><strong>Operator Controls</strong></td><td>Hydraulic Pilot Joysticks + Safety Armrest</td><td>Smooth multi-function grading around live utility pipes</td></tr>
-    <tr><td><strong>Auxiliary Plumbing</strong></td><td>Dual Aux Lines + Double-Side Check Valves</td><td>Run hydraulic thumb, post auger &amp; concrete breaker</td></tr>
-    <tr><td><strong>Hose Protection</strong></td><td>Reinforced Boom Hydraulic Shielding</td><td>Protects lines from rebar, branches &amp; trench walls</td></tr>
-  </tbody>
-</table>
-
-<div class="callout-takeaway"><strong>Key Takeaway:</strong> Always confirm a compact excavator includes a <strong>hydraulic oil cooler</strong> and <strong>pilot joystick controls</strong> before buying. Those two features separate a true 8-hour commercial workhorse from a weekend hobby machine.</div>
-
-<h2>3. Independent Boom Swing: Dig Flush Along Walls &amp; Fences</h2>
-<p>On tight urban lots, you rarely have room to park dead-center over a trench line. The TERROR XVII PRO includes a dedicated <strong>kingpost boom-swing cylinder</strong> that pivots the entire boom assembly left or right independently of the house rotation.</p>
-<p>By parking parallel to a house foundation, block wall, or chain-link fence and swinging the boom offset, you can dig a laser-straight footing or French drain within inches of the structure without tearing up adjacent turf or moving the tracks.</p>
-
-<div class="product-cta-card">
-  <img src="{$imgHyd}" alt="TYPHON TERROR XVII PRO All-Day Hydraulic Power" />
-  <div>
-    <h3 style="margin:0 0 6px;">See Full TERROR XVII PRO Specs &amp; Live Stock</h3>
-    <p style="margin:0 0 10px;font-size:14px;">Explore all 6 Canopy (\$11,999) and Prestige A/C Cabin (\$13,499) SKUs ready to ship from Commerce, CA.</p>
-    <a href="{$storeUrl}">Inspect TERROR XVII PRO in Store #80100025 →</a>
-  </div>
-</div>
-
-<h2>4. Daily Hydraulic Best Practices for Maximum Seal Life</h2>
-<div class="callout-safety"><strong>Engineering Tip:</strong> Allow the Kubota D902 to warm at low idle for 3–5 minutes in cold weather before cycling boom and bucket cylinders to full stroke. Cold, high-viscosity AW-46 hydraulic oil spikes pressure against cold piston seals if shocked immediately on startup.</div>
-
-<h2>Conclusion</h2>
-<p>Between the zero-DEF Kubota D902 diesel, 2,610 PSI pilot hydraulics, dedicated oil cooler, and independent boom swing, the TYPHON TERROR XVII PRO delivers big-machine digging precision in a 4,000 lb footprint that trailers behind a standard pickup.</p>
-HTML,
-    ],
-
-    39 => [
-        'seo_title'        => 'Best Attachments for the TYPHON TERROR XVII PRO: Hydraulic Thumb, Auger, Buckets & Breaker',
-        'slug'             => 'best-attachments-typhon-terror-xvii-pro-thumb-auger-breaker',
-        'category'         => 'ATTACHMENTS',
-        'meta_description' => 'Contractor attachment pairing guide for the TYPHON TERROR XVII PRO: hydraulic thumb, 8-to-24 inch buckets, post-hole augers, hydraulic breakers, ripper teeth, and quick couplers.',
-        'reading_time_min' => 7,
-        'featured_image'   => $imgBoom,
-        'key_takeaways'    => [
-            'Every TERROR XVII PRO ships standard with a 16-inch toothed digging bucket, factory hydraulic thumb, backfill blade, and dual auxiliary hydraulic lines.',
-            'Adding an 8-inch or 12-inch trenching bucket doubles daily linear footage on plumbing, irrigation, and electrical conduit jobs by cutting unnecessary spoil removal.',
-            'A mechanical or hydraulic quick coupler lets a single operator swap between digging bucket, grading bucket, and ripper tooth in under 90 seconds.',
-            'Match auger bit diameter (6"–12" ideal in heavy clay) and hydraulic breaker weight (200–350 lb class) to the 2,610 PSI auxiliary circuit for peak cycle speed.',
-        ],
-        'image_prompts' => [
-            ['slot' => 'hero', 'sku' => 'TYPH-1702G Pro', 'prompt' => 'Army-green TYPHON TERROR XVII PRO Prestige gripping a large landscaping boulder cleanly with its factory steel hydraulic thumb and 16-inch toothed bucket.'],
-            ['slot' => 'jobsite', 'sku' => 'TYPH-1701B Pro', 'prompt' => 'Blue TYPHON TERROR XVII PRO Canopy drilling crisp vertical fence post holes with a hydraulic earth auger attachment on a residential ranch property.'],
-            ['slot' => 'detail', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Close-up studio lineup of excavator attachments: 8-inch narrow trenching bucket, 24-inch smooth grading bucket, ripper tooth, and hydraulic concrete breaker.'],
-        ],
-        'faqs' => [
-            ['q' => 'Can I run a hydraulic thumb and a hydraulic auger on the same machine?', 'a' => 'Yes. Simply close the auxiliary shutoff valves or relieve line pressure, disconnect the thumb quick-couplers, and plug in the auger hydraulic hoses in minutes.'],
-            ['q' => 'What narrow bucket width is best for residential electrical and water lines?', 'a' => 'An 8-inch or 12-inch trenching bucket minimizes lawn restoration and gravel backfill volume while remaining wide enough to dump sticky clay cleanly.'],
-            ['q' => 'Can the TERROR XVII PRO break a 4-to-6 inch concrete driveway slab?', 'a' => 'Yes. Paired with a properly sized 200–350 lb hydraulic breaker hammer on the 2,610 PSI auxiliary circuit, it breaks sidewalks, patios, and driveway aprons efficiently.'],
-        ],
-        'article_html' => <<<HTML
-<p>A bare excavator digs trenches. A properly outfitted <a href="{$storeUrl}">TYPHON TERROR XVII PRO</a> clears brush, drills fence posts, demolishes concrete patios, grades gravel driveways, and sets retaining wall boulders—all with a single 4,000 lb machine on one trailer.</p>
-
-<p>Because every TERROR XVII PRO comes plumbed from the factory with <strong>dual auxiliary hydraulic lines</strong> and a <strong>standard hydraulic thumb</strong>, expanding into high-margin work takes minutes rather than expensive aftermarket plumbing kits.</p>
-
-<h2>1. Priority Attachment Matrix for 3,800–4,000 lb Excavators</h2>
-<table>
-  <thead>
-    <tr><th>Attachment</th><th>Recommended Spec for TERROR XVII</th><th>Highest-Margin Contractor Jobs</th></tr>
-  </thead>
-  <tbody>
-    <tr><td><strong>Factory Hydraulic Thumb</strong></td><td>Included Standard</td><td>Grabbing logs, concrete chunks, boulders &amp; brush piles</td></tr>
-    <tr><td><strong>Narrow Trenching Bucket</strong></td><td>8" or 12" (with replaceable teeth)</td><td>Plumbing, electrical conduit, fiber &amp; French drains</td></tr>
-    <tr><td><strong>Smooth Grading / Ditching Bucket</strong></td><td>24"–32" toothless edge</td><td>Backfilling, final lawn slope shaping &amp; ditch cleanup</td></tr>
-    <tr><td><strong>Hydraulic Earth Auger</strong></td><td>6", 9", or 12" bit (up to 18" in loam)</td><td>Deck footings, fence posts, solar piles &amp; tree planting</td></tr>
-    <tr><td><strong>Hydraulic Breaker Hammer</strong></td><td>200–350 lb compact class</td><td>Concrete driveways, curb cuts, footings &amp; fractured rock</td></tr>
-    <tr><td><strong>Ripper Tooth &amp; Root Rake</strong></td><td>Hardox steel single shank / 32" rake</td><td>Severing stump roots, frost crust &amp; land clearing</td></tr>
-  </tbody>
-</table>
-
-<h2>2. Why an 8" or 12" Trenching Bucket Pays Back on Job #1</h2>
-<p>The included <strong>16-inch bucket</strong> is an ideal all-around digging bucket, but on a 200-foot water line or sprinkler main it moves twice as much dirt as necessary. Switching to an <strong>8-inch or 12-inch narrow trenching bucket</strong> reduces spoil volume by 30% to 50%, speeds trenching pace, cuts bedding sand cost, and slashes lawn repair labor.</p>
-
-<div class="callout-takeaway"><strong>Key Takeaway:</strong> Pair a <strong>quick coupler</strong> with three buckets (8" trencher, 16" standard, 24"+ smooth grading bucket). Most small crews report saving 45–60 minutes per job on pin swaps and cleanup alone.</div>
-
-<h2>3. Running Hydraulic Augers &amp; Breakers Safely</h2>
-<p>High-flow continuous attachments put steady thermal load on your hydraulic circuit. Follow these three field rules to protect your pump and hoses:</p>
-<ul>
-  <li><strong>Relieve Auxiliary Pressure First:</strong> Shut off the Kubota D902, turn the key to ON (engine off), and cycle the auxiliary pedal/control left and right before disconnecting flat-face couplers.</li>
-  <li><strong>Avoid Dry-Firing Breakers:</strong> Never fire a hydraulic hammer in mid-air or pry concrete sideways with the chisel bit—keep downward boom pressure aligned vertically with the tool steel.</li>
-  <li><strong>Keep Auger Flights Clean:</strong> Lift the auger every 18 inches in wet clay to clear spoil rather than letting the flighting corkscrew stuck underground.</li>
-</ul>
-
-<div class="product-cta-card">
-  <img src="{$imgCanopy}" alt="TYPHON TERROR XVII PRO Canopy Green" />
-  <div>
-    <h3 style="margin:0 0 6px;">Bundle Your Machine + Attachments on One Pallet</h3>
-    <p style="margin:0 0 10px;font-size:14px;">Save on LTL freight by ordering narrow buckets, augers, rakes, or quick hitches alongside your TERROR XVII PRO in Store #80100025.</p>
-    <a href="{$storeUrl}">Browse Machines &amp; Attachments in Store #80100025 →</a>
-  </div>
-</div>
-
-<div class="callout-safety"><strong>Safety Warning:</strong> Always verify hydraulic quick-coupler locking pins are fully seated and test curl the attachment 6 inches off the ground before swinging near crew members, trucks, or structures.</div>
-
-<h2>Conclusion</h2>
-<p>With standard dual auxiliary hydraulics and 2,610 PSI on tap, the TYPHON TERROR XVII PRO transforms easily from a utility trencher into a demolition, fencing, and land-clearing profit center.</p>
-HTML,
-    ],
-
-    40 => [
-        'seo_title'        => 'TYPHON TERROR XVII PRO Towing Guide: Trailer Sizing, 4-Point Chains & Daily Jobsite Safety',
-        'slug'             => 'typhon-terror-xvii-pro-trailer-sizing-towing-safety-checklist',
-        'category'         => 'OPERATION GUIDE',
-        'meta_description' => 'Exact trailer GVWR sizing, DOT 4-point Grade-70 tie-down chain rules, ramp loading discipline, 811 utility locates, and daily safety checklist for the 3,800-4,000 lb TYPHON TERROR XVII PRO.',
-        'reading_time_min' => 7,
-        'featured_image'   => $imgSpecs,
-        'key_takeaways'    => [
-            'Use a 7,000 lb to 10,000 lb GVWR tandem-axle equipment trailer with working electric brakes—do not overload a single-axle 3,500 lb landscape trailer.',
-            'Account for total payload: 4,000 lb Prestige A/C machine + 500–800 lb of spare buckets, auger, and chains = ~4,800 lb cargo plus ~2,000 lb trailer tare weight.',
-            'Secure the machine with four independent Grade-70 transport chains and binders plus a dedicated fifth tie-down over the bucket/boom.',
-            'Always travel with the boom low, dozer blade down during digging, and tracks pointing straight up/down slopes—never traverse steep sidehills.',
-        ],
-        'image_prompts' => [
-            ['slot' => 'hero', 'sku' => 'TYPH-1702R Pro', 'prompt' => 'Red TYPHON TERROR XVII PRO Prestige properly loaded on a 10,000 lb tandem-axle steel equipment trailer with four Grade-70 transport chains and boom tucked low.'],
-            ['slot' => 'jobsite', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Operator performing a morning walkaround safety check inspecting rubber track tension, hydraulic hoses, and ROPS cabin glass on a yellow TYPHON TERROR XVII PRO.'],
-            ['slot' => 'detail', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Close-up detail of Grade-70 steel transport chain hook secured cleanly to the excavator undercarriage tie-down lug with ratchet binder tensioned.'],
-        ],
-        'faqs' => [
-            ['q' => 'Can a half-ton pickup (F-150 / Silverado 1500) tow the TERROR XVII PRO?', 'a' => 'Many modern 1/2-ton pickups rated for 8,500–11,000 lbs towing can haul a 7,000 lb tandem trailer + 3,800 lb Canopy PRO (~5,800–6,400 lb combined) when properly equipped with a Class IV hitch and electric brake controller. A 3/4-ton truck is ideal for daily commercial hauling with attachments.'],
-            ['q' => 'Should I use ratchet straps or Grade-70 chains to tie down a 4,000 lb excavator?', 'a' => 'Always use 5/16" Grade-70 transport chains and ratchet binders at all four chassis tie-down points. Webbing straps can chafe and cut against sharp steel track frames or dozer blades.'],
-            ['q' => 'Should I load an excavator onto trailer ramps forward or backward?', 'a' => 'Keep the heavy end (engine counterweight) uphill and the boom/bucket low to the deck for stability, moving slowly in low-speed travel with trailer rear stabilizer jacks deployed.'],
-        ],
-        'article_html' => <<<HTML
-<p>One of the biggest operational advantages of the <a href="{$storeUrl}">TYPHON TERROR XVII PRO</a> is transport mobility: at <strong>3,800 lbs (Canopy)</strong> or <strong>4,000 lbs (Prestige A/C)</strong>, you don't need a CDL Class A semi or heavy air-brake lowboy to move between jobsites. Still, sloppy trailer sizing or shortcuts with tie-downs are the fastest way to get sidelined by a DOT inspection or a ramp tip-over.</p>
-
-<h2>1. Trailer GVWR &amp; Payload Calculation</h2>
-<p>Never size a trailer by the bare machine weight alone. Subtract the trailer's empty curb weight (typically 1,800–2,400 lbs for a 16-to-18 ft steel equipment trailer) from its GVWR to verify true payload capacity.</p>
-
-<table>
-  <thead>
-    <tr><th>Trailer Class</th><th>Typical Payload Capacity</th><th>Verdict for TERROR XVII PRO (3,800–4,000 lb)</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>3,500 lb Single-Axle Utility</td><td>~2,400 lb</td><td><strong>UNSAFE — Overloaded</strong></td></tr>
-    <tr><td>7,000 lb Tandem-Axle Equipment</td><td>~4,800–5,100 lb</td><td><strong>GOOD</strong> — Machine + 1–2 spare buckets</td></tr>
-    <tr><td>10,000 lb Tandem-Axle (16'–18')</td><td>~7,400–7,800 lb</td><td><strong>RECOMMENDED</strong> — Machine + full attachment kit + safety margin</td></tr>
-  </tbody>
-</table>
-
-<div class="callout-takeaway"><strong>Key Takeaway:</strong> Aim for <strong>10% to 15% tongue weight</strong> on the hitch ball. Park the excavator slightly forward of the tandem axle centerline, lower the bucket flat onto the deck, and confirm the trailer rides level without squatting the tow vehicle's rear suspension.</div>
-
-<h2>2. DOT-Compliant 4-Point Tie-Down Procedure</h2>
-<ol>
-  <li><strong>Deploy Rear Drop Jacks:</strong> Before driving onto the trailer, drop rear stabilizer stands (or block the tail) so the tow vehicle's rear axle cannot lift off the pavement during loading.</li>
-  <li><strong>Four Independent Grade-70 Chains:</strong> Attach four 5/16-inch Grade-70 chains (minimum 4,700 lb WLL each) from the undercarriage tie-down points out to the trailer stake pockets or D-rings at opposing 45-degree angles.</li>
-  <li><strong>Lock the House &amp; Secure the Boom:</strong> Engage the swing lock (if fitted), curl the bucket flat on the wood deck, relieve hydraulic pressure, and run a dedicated fifth chain or heavy strap across the boom/bucket arm.</li>
-  <li><strong>Re-Check Tension After 10 Miles:</strong> Pull over after the first 10 minutes on the road to re-tighten binders once the rubber tracks settle onto the deck.</li>
-</ol>
-
-<h2>3. Daily 3-Minute Jobsite Safety Walkaround</h2>
-<ul>
-  <li><strong>811 Utility Locates Verified:</strong> Confirm white-lined boundaries and colored utility paint marks (red electric, yellow gas, blue water, orange fiber) before breaking ground.</li>
-  <li><strong>Trench Edge Setback:</strong> Keep spoil piles at least 2 feet back from trench edges and position tracks perpendicular to unstable trench walls so you can track straight away if soil sloughs.</li>
-  <li><strong>Slope Discipline:</strong> Travel straight up and down inclines with the bucket held 12 inches off the ground. Never swing a loaded bucket downhill on a side-slope.</li>
-  <li><strong>Fluid &amp; Pin Check:</strong> Verify engine oil dipstick, coolant reservoir, AW-46 hydraulic sight glass, and look for damp hose fittings before turning the key.</li>
-</ul>
-
-<div class="callout-safety"><strong>Critical Safety Rule:</strong> Never exit the operator station with the engine running unless the bucket and backfill blade are resting firmly on the ground and the hydraulic pilot lockout armrest is raised into the LOCKED position.</div>
-
-<div class="product-cta-card">
-  <img src="{$imgSpecs}" alt="TYPHON TERROR XVII PRO Dimensions and Weight Sheet" />
-  <div>
-    <h3 style="margin:0 0 6px;">Need 48-State Freight Delivery Direct to Your Yard?</h3>
-    <p style="margin:0 0 10px;font-size:14px;">Our Commerce, CA Logistics Desk (+1 626-389-2472) arranges insured commercial dock or liftgate freight nationwide.</p>
-    <a href="{$storeUrl}">View In-Stock TERROR XVII PRO Models →</a>
-  </div>
-</div>
-
-<h2>Conclusion</h2>
-<p>Pair your TYPHON TERROR XVII PRO with a 10,000 lb tandem equipment trailer, four Grade-70 chains, and a disciplined morning walkaround—and your crew will mobilize safely, pass roadside inspections cleanly, and maximize uptime all season.</p>
-HTML,
-    ],
-
-    41 => [
-        'seo_title'        => 'TYPHON TERROR XVII PRO Preventive Maintenance Schedule: 10h, 50h, 250h & 500h Guide',
-        'slug'             => 'typhon-terror-xvii-pro-maintenance-schedule-50h-250h-500h',
-        'category'         => 'MAINTENANCE',
-        'meta_description' => 'Complete contractor maintenance schedule for the TYPHON TERROR XVII PRO Kubota D902 diesel engine, AW-46 hydraulic system, grease zerks, final drive gear oil, and rubber track tension.',
+        'meta_description' => 'Technical engineering breakdown of the EPA Kubota D902 3-cylinder diesel, 2,610 PSI hydraulic circuit, dedicated oil cooler, pilot joysticks, and 14 kN breakout force on the TYPHON TERROR XVII PRO.',
         'reading_time_min' => 8,
-        'featured_image'   => $imgCanopy,
-        'key_takeaways'    => [
-            'Grease all boom, dipper, bucket, hydraulic thumb, and kingpost swing zerks every 8–10 operating hours—pins and bushings are the #1 wear point on any excavator.',
-            'Perform the critical 50-hour break-in service: change Kubota D902 engine oil & filter, replace hydraulic return filter, and inspect final drive oil.',
-            'Standard ongoing intervals run every 250 hours for engine oil/filters and every 500 hours for AW-46 hydraulic oil, fuel filters, and final drive 80W-90 gear oil.',
-            'Check rubber track sag weekly (roughly 0.4–0.8 inches deflection at bottom center roller) to prevent de-tracking or premature sprocket wear.',
+        'featured_image'   => $refEngine,
+        'image_slots'      => [
+            ['index' => 1, 'slot' => 'hero', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-01.webp', 'prompt' => '16:9 technical editorial photograph of a yellow TYPHON TERROR XVII PRO Prestige mini excavator breaking compacted red clay soil with its toothed bucket, sharp dust detail, warm sunlight, no text overlays.'],
+            ['index' => 2, 'slot' => 'jobsite', 'sku' => 'TYPH-1702B Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-02.webp', 'prompt' => '16:9 crisp mechanical close-up of the Kubota D902 3-cylinder water-cooled diesel engine and hydraulic oil cooler inside an open mini excavator service hood, bright workshop light, no text.'],
+            ['index' => 3, 'slot' => 'detail', 'sku' => 'TYPH-1702R Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-03.webp', 'prompt' => '16:9 close-up interior shot of ergonomic hydraulic pilot joystick controls on flip-up armrests inside an enclosed mini excavator cabin looking out over a clean utility trench, no watermarks.'],
         ],
-        'image_prompts' => [
-            ['slot' => 'hero', 'sku' => 'TYPH-1701G Pro', 'prompt' => 'Clean shop maintenance photograph of an army-green TYPHON TERROR XVII PRO with rear Kubota D902 hood open and organized maintenance filter kit on workbench.'],
-            ['slot' => 'jobsite', 'sku' => 'TYPH-1702Y Pro', 'prompt' => 'Technician greasing the steel boom swing and hydraulic thumb zerk fittings on a yellow TYPHON TERROR XVII PRO Prestige before a morning shift.'],
-            ['slot' => 'detail', 'sku' => 'TYPH-1701B Pro', 'prompt' => 'Close-up mechanical detail of rubber excavator track tension grease valve and bottom track roller inspection measurement.'],
+        'internal_links'   => [
+            ['type' => 'pillar',  'anchor' => 'complete TYPHON TERROR XVII PRO contractor guide', 'url' => $urlPillar],
+            ['type' => 'product', 'anchor' => 'TYPHON TERROR XVII PRO', 'url' => $urlStore],
+            ['type' => 'support', 'anchor' => 'independent boom swing and hydraulic thumb workflows', 'url' => $urlSup2],
+            ['type' => 'support', 'anchor' => '50/250/500-hour preventive maintenance intervals', 'url' => $urlSup4],
         ],
-        'faqs' => [
-            ['q' => 'What engine oil and hydraulic oil does the TERROR XVII PRO take?', 'a' => 'Use commercial 15W-40 API CJ-4/CK-4 diesel engine oil (or 10W-30 in sub-freezing winters) for the Kubota D902, ISO VG AW-46 anti-wear hydraulic oil for the hydraulic tank, and 80W-90 GL-5 gear oil for the travel final drives.'],
-            ['q' => 'How often should I grease the boom and bucket pins?', 'a' => 'Every 8 to 10 working hours (daily) with NLGI #2 molybdenum-disulfide (moly) heavy-duty EP grease—or every 4 hours when digging submerged in water or abrasive sand.'],
-            ['q' => 'Where do I order genuine replacement filters, tracks, or seals?', 'a' => 'All routine service filters, rubber tracks, hydraulic hoses, and pins are stocked in the USA through TYPHON Machinery Commerce, CA (+1 213-214-2203) and Store #80100025.'],
-        ],
-        'article_html' => <<<HTML
-<p>A well-maintained Kubota D902 diesel engine routinely crosses <strong>4,000 to 6,000+ operating hours</strong> without an overhaul. On compact excavators, premature breakdowns almost never stem from factory defects—they come from skipped 50-hour break-in oil changes, dry bucket pins, clogged fuel water separators, or over-tightened rubber tracks.</p>
+        'article_html'     =>
+            $slotHtml(1, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-01.webp', '16:9 technical editorial photograph of a yellow TYPHON TERROR XVII PRO Prestige mini excavator breaking compacted red clay soil with its toothed bucket, sharp dust detail, warm sunlight, no text overlays.', $refHyd, 'TYPHON TERROR XVII PRO Hydraulic Breakout Performance')
+            . <<<HTML
+<p>When a bucket tooth hooks a buried oak root or bites into sun-baked clay three feet below grade, brochure horsepower numbers stop mattering—hydraulic stability and engine torque recovery take over. On under-powered compact diggers, engine RPM collapses, boom speed stalls, and the operator has to feather back just to curl the bucket free. On the <a href="{$urlStore}">TYPHON TERROR XVII PRO</a>, pairing a liquid-cooled Japanese diesel with a properly cooled 2,610 PSI circuit prevents that mid-trench slowdown.</p>
 
-<p>Bookmark or print this exact service chart for your <a href="{$storeUrl}">TYPHON TERROR XVII PRO &amp; Prestige</a> fleet logbook.</p>
+<p>As part of our <a href="{$urlPillar}">complete TYPHON TERROR XVII PRO contractor guide</a>, this technical breakdown examines how the EPA Kubota D902 engine, 2,610 PSI hydraulic circuit, dedicated oil cooler, and hydraulic pilot joysticks work together across demanding eight-hour excavation shifts.</p>
 
-<h2>1. Master Preventive Maintenance Interval Chart</h2>
-<table>
-  <thead>
-    <tr><th>Interval</th><th>Service Tasks</th><th>Recommended Fluid / Spec</th></tr>
-  </thead>
-  <tbody>
-    <tr><td><strong>Every 10 Hours (Daily)</strong></td><td>Grease all boom, stick, bucket, thumb &amp; swing zerks; check engine oil, coolant, hydraulic sight glass; drain water separator bowl; clear radiator fins</td><td>NLGI #2 Moly EP Grease</td></tr>
-    <tr><td><strong>50 Hours (Break-In)</strong></td><td>Change engine oil &amp; spin-on filter; replace hydraulic return filter; inspect final drive gear oil; torque track/blade bolts</td><td>15W-40 Diesel API CK-4 · New OEM Filters</td></tr>
-    <tr><td><strong>Every 250 Hours</strong></td><td>Engine oil &amp; oil filter change; clean/replace air cleaner element; check fan belt tension; inspect battery terminals &amp; hydraulic hoses</td><td>15W-40 API CK-4 (10W-30 cold climate)</td></tr>
-    <tr><td><strong>Every 500 Hours</strong></td><td>Replace fuel filter &amp; hydraulic return/suction filters; change AW-46 hydraulic oil; change final drive travel motor gear oil</td><td>ISO VG AW-46 Hydraulic · 80W-90 GL-5 Gear Oil</td></tr>
-    <tr><td><strong>Every 1,000 Hours</strong></td><td>Flush &amp; refill engine coolant; inspect Kubota valve clearance; pressure-test main relief valve (2,610 PSI)</td><td>50/50 Heavy-Duty Diesel Coolant</td></tr>
-  </tbody>
-</table>
+<p>Understanding how engine torque, pump pressure, and oil temperature interact helps operators dig faster, protect cylinder seals, and choose the right attachments for their workload.</p>
 
-<div class="callout-takeaway"><strong>Key Takeaway:</strong> Never skip the <strong>50-hour initial break-in service</strong>. New gears, cylinders, and diesel rings shed microscopic assembly wear particles during their first 50 hours—flushing them early doubles final drive and hydraulic pump lifespan.</div>
-
-<h2>2. Keeping the Hydraulic Oil Cooler &amp; Radiator Clean</h2>
-<p>Dry grass clippings, jobsite dust, and mulch pack quickly between radiator and hydraulic cooler fins. At the end of every dusty shift, blow out the cooling stack from the engine side outward using low-pressure compressed air (under 40 PSI) so you don't bend delicate aluminum fins.</p>
-
-<h2>3. Rubber Track Tension &amp; Undercarriage Longevity</h2>
-<p>Too-loose rubber tracks risk jumping the front idler when turning on slopes; too-tight tracks overload final drive bearings and snap internal steel cords.</p>
+<h2>Why the 3-Cylinder Water-Cooled Kubota D902 Holds RPM</h2>
+<p>The <strong>Kubota D902</strong> is an 898cc, three-cylinder, indirect-injection liquid-cooled diesel delivering <strong>15.8 HP rated at 2,200 RPM and 20.4 HP peak</strong>. Unlike air-cooled single-cylinder gas engines that rely on high RPM to build momentum and lose speed immediately under dual-function hydraulic demand, three evenly spaced power strokes keep flywheel inertia smooth.</p>
+<p>Pressurized water cooling also protects cylinder walls during hot-weather trenching. Air-cooled engines often experience power fade and oil thinning by midday in summer clay, whereas the Kubota D902 holds steady coolant temperature from morning start to final backfill.</p>
 <ul>
-  <li><strong>How to Measure:</strong> Raise one track cleanly off the ground using the boom and bucket. Measure the gap between the bottom of the middle track roller and the inner rubber lug—target roughly <strong>0.4 to 0.8 inches (10–20 mm)</strong> of sag.</li>
-  <li><strong>Adjusting Tension:</strong> Pump standard chassis grease into the tensioner zerk behind the side frame inspection plate to tighten; crack the valve slowly (max 1 turn—never remove completely!) to bleed pressure and loosen.</li>
-  <li><strong>Clean Out Clay Daily:</strong> Shovel packed mud and stones out of the track frame before parking overnight, especially before freezing temperatures lock rollers solid.</li>
+  <li><strong>Zero Emissions Lockouts:</strong> Operating below 25 HP eliminates DEF tanks, DPF soot filters, and forced regeneration cycles.</li>
+  <li><strong>Cold-Weather Reliability:</strong> Integrated glow plugs ensure crisp pre-heat starts on sub-freezing utility repair mornings.</li>
+  <li><strong>Low Fuel Burn:</strong> Typical contractor digging cycles consume roughly 0.5 to 0.8 gallons of diesel per hour.</li>
 </ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Three-cylinder water-cooled Kubota diesel torque prevents hydraulic stalling in dense soil while keeping fuel consumption low and emissions hardware completely free of DEF or DPF systems.</p>
 
-<div class="callout-safety"><strong>High-Pressure Grease Warning:</strong> The track tension cylinder holds extreme grease pressure. Stand to the side of the tension valve—never place your face or hands directly in front of the valve fitting while loosening it.</div>
+<h2>2,610 PSI Operating Pressure and 14 kN Breakout Force</h2>
+HTML
+            . $slotHtml(2, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-02.webp', '16:9 crisp mechanical close-up of the Kubota D902 3-cylinder water-cooled diesel engine and hydraulic oil cooler inside an open mini excavator service hood, bright workshop light, no text.', $refEngine, 'Kubota D902 3-Cylinder Diesel Powerplant')
+            . <<<HTML
+<p>Engine torque converts into digging work through the hydraulic pump and relief setting. Running at <strong>2,610 PSI (18 MPa)</strong>, the TERROR XVII PRO generates <strong>14 kN of bucket digging force</strong> across an 86.5-inch vertical digging arc. That combination lets operators peel compacted gravel sub-bases, pry broken concrete slabs, and cut crisp trench walls without slamming the bucket repeatedly.</p>
+<p>Reinforced boom hose shielding on the Prestige and PRO frames further protects high-pressure lines against stray rebar, trench rock, and tree limbs—reducing the risk of a blown line halting a job mid-afternoon.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> 2,610 PSI system pressure and 14 kN bucket breakout force deliver clean penetration through compacted clay and gravel while shielded boom lines guard against jobsite abrasion.</p>
 
-<div class="product-cta-card">
-  <img src="{$imgEngine}" alt="TYPHON TERROR XVII PRO Kubota D902 Service Access" />
-  <div>
-    <h3 style="margin:0 0 6px;">Stocked USA Parts &amp; 1-Year Commercial Warranty</h3>
-    <p style="margin:0 0 10px;font-size:14px;">Need OEM Kubota D902 filter kits, hydraulic hoses, pins, or rubber tracks? Our Commerce, CA parts warehouse ships nationwide.</p>
-    <a href="{$storeUrl}">Visit TYPHON Official Store #80100025 →</a>
-  </div>
-</div>
+<h2>Dedicated Hydraulic Oil Cooling on All-Day Shifts</h2>
+<p>Heat is the silent enemy of compact excavator hydraulics. Every time pressurized AW-46 oil crosses a relief valve or powers a continuous-flow attachment like an earth auger or hydraulic breaker, mechanical energy turns into thermal load. Once reservoir oil crosses 180°F, viscosity drops sharply—causing internal pump slip, slower boom raise speeds, and hardened O-rings.</p>
+<p>The TERROR XVII PRO integrates a <strong>dedicated hydraulic oil cooler</strong> alongside the engine radiator so oil stays inside its ideal viscosity window through back-to-back summer trenching shifts. Keeping radiator and cooler fins blown clean with low-pressure air at the end of dusty days preserves full cooling efficiency.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> An integrated hydraulic oil cooler maintains consistent AW-46 viscosity and brisk cycle times during 8-hour summer shifts and continuous auxiliary attachment operation.</p>
+
+<h2>Hydraulic Pilot Joysticks vs. Direct Mechanical Levers</h2>
+<p>Entry-level micro diggers often bolt mechanical control rods directly to the main valve bank. Those linkages transmit hydraulic vibration straight into the operator's wrists and make simultaneous boom-raise, stick-in, and bucket-curl grading choppy.</p>
+<p>By contrast, the TERROR XVII PRO utilizes <strong>hydraulic pilot joysticks</strong> mounted on ergonomic flip-up armrests. Low-pressure pilot oil smoothly shifts the main control spools in direct proportion to finger pressure—giving operators fine-grain control when exposing live water lines, setting trench bedding gravel, or operating <a href="{$urlSup2}">independent boom swing and hydraulic thumb workflows</a>.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> True hydraulic pilot joysticks reduce operator fatigue and deliver smooth, simultaneous multi-function feathering around sensitive underground utilities.</p>
+
+<h2>Dual Auxiliary Circuits and Cold-Start Warm-Up Discipline</h2>
+HTML
+            . $slotHtml(3, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIHydraulics-03.webp', '16:9 close-up interior shot of ergonomic hydraulic pilot joystick controls on flip-up armrests inside an enclosed mini excavator cabin looking out over a clean utility trench, no watermarks.', $refPilot, 'Hydraulic Pilot Joystick Operator Station')
+            . <<<HTML
+<p>Factory dual auxiliary hydraulic lines with double-side check valves let operators run the included hydraulic thumb out of the crate or swap quickly into hydraulic augers and compact concrete breakers. Relieving auxiliary line pressure before disconnecting couplers—by shutting the engine off, turning the key to ON, and cycling the auxiliary control—prevents blown coupler seals and sprayed oil.</p>
+<p>Cold-weather warm-up matters just as much. Letting the Kubota D902 idle for three to five minutes before cycling the boom and bucket gently through half-strokes warms AW-46 fluid evenly and protects pump vanes from cold-oil cavitation. Pair warm-up discipline with scheduled fluid changes from our <a href="{$urlSup4}">50/250/500-hour preventive maintenance intervals</a>.</p>
+<p>Consider a utility contractor in Ohio digging 380 feet of 4-foot-deep electrical conduit trench in heavy August clay. Their older uncooled 1-ton gas digger overheated after two hours and required 30-minute cooldown stops. After switching to a TYPHON TERROR XVII PRO Prestige, the Kubota D902 and hydraulic oil cooler ran seven straight hours without losing cycle speed, finishing the conduit run a full day ahead of schedule.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Pair proper 3–5 minute cold warm-ups and pressure-relieved coupler swaps with scheduled AW-46 oil changes to keep the 2,610 PSI hydraulic circuit performing like new.</p>
 
 <h2>Conclusion</h2>
-<p>Ten minutes with a grease gun each morning and strict 50/250/500-hour fluid changes keep your TYPHON TERROR XVII PRO digging tightly, running cool, and commanding top resale value years down the road.</p>
+<p>Reliable excavation performance comes from balanced engineering rather than inflated peak specs. The TYPHON TERROR XVII PRO matches the EPA Kubota D902 three-cylinder water-cooled diesel with 2,610 PSI operating pressure, 14 kN digging force, dedicated hydraulic oil cooling, and precision hydraulic pilot joysticks. Together, those subsystems deliver smooth control around utilities, steady power in dense clay, and dependable multi-hour uptime without DEF or DPF maintenance complexity.</p>
+
+<h2>Frequently Asked Questions</h2>
+<p><strong>What horsepower does the Kubota D902 produce in the TERROR XVII PRO?</strong><br />The EPA-certified 3-cylinder water-cooled Kubota D902 produces 15.8 HP rated at 2,200 RPM and 20.4 HP peak, providing steady low-RPM torque for hydraulic trenching without requiring DEF or DPF systems.</p>
+<p><strong>What hydraulic fluid should be used in the TYPHON TERROR XVII PRO?</strong><br />Use commercial ISO VG AW-46 anti-wear hydraulic oil for standard climates, checking the tank sight glass daily with the boom and bucket parked on level ground and replacing the fluid and filters every 500 operating hours.</p>
+<p><strong>Why do hydraulic pilot joysticks matter on a compact excavator?</strong><br />Pilot controls isolate valve vibration from the operator's hands and allow smooth, proportional multi-function movements—making fine grading and digging next to live pipes far safer and less tiring.</p>
+<p><strong>Can the auxiliary hydraulic circuit run both a thumb and a post-hole auger?</strong><br />Yes. The dual auxiliary lines power the standard hydraulic thumb and allow operators to relieve pressure, uncouple the thumb hoses, and connect compatible hydraulic augers or compact concrete breakers.</p>
+HTML,
+    ],
+
+    // =========================================================================
+    // DRAFT #39 — SUPPORT ARTICLE #2 (BOOM SWING, THUMB & ATTACHMENTS)
+    // =========================================================================
+    39 => [
+        'blog_role'        => 'support',
+        'pillar_url'       => $urlPillar,
+        'seo_title'        => 'How Independent Boom Swing and a Hydraulic Thumb Improve Tight-Space Trenching on the TERROR XVII PRO',
+        'slug'             => 'typhon-terror-xvii-pro-boom-swing-hydraulic-thumb',
+        'category'         => 'ATTACHMENTS',
+        'meta_description' => 'Learn how independent boom swing, the factory hydraulic thumb, narrow 8-12 inch trenching buckets, augers, and breakers maximize jobsite efficiency on the TYPHON TERROR XVII PRO.',
+        'reading_time_min' => 8,
+        'featured_image'   => $refBoom,
+        'image_slots'      => [
+            ['index' => 1, 'slot' => 'hero', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-01.webp', 'prompt' => '16:9 photorealistic jobsite shot of a yellow TYPHON TERROR XVII PRO mini excavator using independent boom swing to dig a crisp drainage trench inches parallel to a residential brick foundation wall, clean natural light, no text.'],
+            ['index' => 2, 'slot' => 'jobsite', 'sku' => 'TYPH-1702G Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-02.webp', 'prompt' => '16:9 contractor action photo of an army-green TYPHON TERROR XVII PRO using its steel hydraulic thumb and 16-inch bucket to clamp and lift a heavy landscaping boulder cleanly into a retaining wall position, no watermarks.'],
+            ['index' => 3, 'slot' => 'detail', 'sku' => 'TYPH-1701B Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-03.webp', 'prompt' => '16:9 close-up industrial photo of a quick-coupler excavator attachment kit laid neatly on a timber pallet: 8-inch narrow trenching bucket, 24-inch smooth grading bucket, hydraulic earth auger, and ripper tooth, no text.'],
+        ],
+        'internal_links'   => [
+            ['type' => 'pillar',  'anchor' => 'complete TYPHON TERROR XVII PRO contractor guide', 'url' => $urlPillar],
+            ['type' => 'product', 'anchor' => 'TYPHON TERROR XVII PRO', 'url' => $urlStore],
+            ['type' => 'support', 'anchor' => '2,610 PSI hydraulic circuit and oil cooler breakdown', 'url' => $urlSup1],
+            ['type' => 'support', 'anchor' => 'trailer payload and attachment hauling guide', 'url' => $urlSup3],
+        ],
+        'article_html'     =>
+            $slotHtml(1, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-01.webp', '16:9 photorealistic jobsite shot of a yellow TYPHON TERROR XVII PRO mini excavator using independent boom swing to dig a crisp drainage trench inches parallel to a residential brick foundation wall, clean natural light, no text.', $refBoom, 'Independent Boom Swing on TYPHON TERROR XVII PRO')
+            . <<<HTML
+<p>Residential jobsites rarely give an operator wide open dirt. More often, the trench runs six inches off a stucco foundation, parallel to a cedar fence, or tucked between an existing driveway and a mature hedge. On fixed-boom machines, cutting a straight trench beside a wall forces endless diagonal track repositioning—chewing up finished turf and eating half the morning. On the <a href="{$urlStore}">TYPHON TERROR XVII PRO</a>, independent boom swing and a standard hydraulic thumb turn those tight obstacles into routine straight-line work.</p>
+
+<p>Building on our <a href="{$urlPillar}">complete TYPHON TERROR XVII PRO contractor guide</a>, this operations guide explains how kingpost boom offset, the factory hydraulic thumb, narrow trenching buckets, and high-flow auxiliary attachments expand what one 4,000 lb excavator can bill every week.</p>
+
+<p>Selecting the right bucket width and attachment workflow before you mobilize saves hours of hand shoveling, cuts gravel backfill cost, and minimizes lawn restoration.</p>
+
+<h2>How Independent Boom Swing Works Along Walls and Fences</h2>
+<p>Independent boom swing mounts the main boom onto a heavy pivoted kingpost driven by a dedicated swing cylinder. Rather than rotating the entire upper house into a nearby wall, the operator parks parallel to the obstacle and pivots only the boom left or right so the bucket lines up directly outside the track edge.</p>
+<p>This geometry lets you cut straight perimeter footings, French drains, and downspout lines flush against concrete slabs without swinging the counterweight into siding, AC condensers, or parked vehicles.</p>
+<ul>
+  <li><strong>Parallel Tracking:</strong> Keep both rubber tracks running straight along the yard instead of crab-walking and scuffing sod.</li>
+  <li><strong>Cleaner Trench Walls:</strong> Pull the stick straight back in line with the wall so trench edges stay crisp and vertical.</li>
+  <li><strong>Tight Alley Reach:</strong> Offset left and right to clear obstacles inside narrow side yards where full 360-degree slewing is blocked.</li>
+</ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Independent boom swing lets operators park parallel to buildings or fences and excavate flush-edge trenches cleanly without risking counterweight collisions or tearing up surrounding turf.</p>
+
+<h2>Why the Factory Hydraulic Thumb Doubles Material-Handling Speed</h2>
+HTML
+            . $slotHtml(2, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-02.webp', '16:9 contractor action photo of an army-green TYPHON TERROR XVII PRO using its steel hydraulic thumb and 16-inch bucket to clamp and lift a heavy landscaping boulder cleanly into a retaining wall position, no watermarks.', $refYellow, 'Factory Hydraulic Thumb Clamping Jobsite Material')
+            . <<<HTML
+<p>Every TERROR XVII PRO ships standard with a <strong>hydraulic thumb</strong> paired to the included 16-inch digging bucket. Unlike a fixed mechanical thumb that requires climbing out to move a pin every time you switch from digging to grabbing, a hydraulic thumb retracts flat against the stick while trenching and clamps instantly with foot-pedal or auxiliary control when a boulder, stump, or broken concrete chunk appears.</p>
+<p>For landscaping, storm-cleanup, and demolition crews, clamping irregular debris securely against the bucket teeth prevents dropped loads, eliminates chains and rigging delays, and lets one operator load a dump trailer cleanly without a ground helper reaching near the bucket.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> A hydraulic thumb turns an excavator from a pure digging tool into a precision grapple for logs, concrete slabs, root balls, and retaining-wall stone without leaving the seat.</p>
+
+<h2>Matching Bucket Widths to Plumbing, Electrical, and Grading Jobs</h2>
+<p>The included <strong>16-inch toothed bucket</strong> handles general excavation and footings well, yet keeping two additional buckets on your trailer transforms jobsite speed:</p>
+<ul>
+  <li><strong>8-Inch or 12-Inch Narrow Trenching Bucket:</strong> Cuts spoil volume by 30% to 50% on electrical conduit, irrigation mains, and PEX water lines, dramatically reducing bedding sand and lawn repair.</li>
+  <li><strong>16-Inch Standard Toothed Bucket (Included):</strong> Ideal all-rounder for sewer laterals, drainage pipe, stump digging, and rocky clay.</li>
+  <li><strong>24-Inch to 32-Inch Toothless Grading Bucket:</strong> Leaves smooth, scar-free slopes along ditches, swales, and backyard patios while speeding final backfill cleanup.</li>
+</ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Pairing the included 16-inch bucket with an 8-inch or 12-inch narrow trencher and a 24-inch smooth grading bucket cuts excess spoil, backfill material, and hand-raking time.</p>
+
+<h2>Expanding Revenue With Augers, Breakers, and Ripper Teeth</h2>
+<p>Backed by the <a href="{$urlSup1}">2,610 PSI hydraulic circuit and oil cooler breakdown</a>, the TERROR XVII PRO's dual auxiliary lines power high-margin attachments beyond simple dirt work. A hydraulic earth auger running 6-, 9-, or 12-inch bits turns fence-line and deck-footing contracts into single-day jobs, while a 200–350 lb compact hydraulic concrete breaker fractures sidewalks, driveway aprons, and porch footings cleanly.</p>
+<p>Adding a mechanical or hydraulic quick coupler makes switching between buckets, a Hardox ripper tooth for frost/roots, and a root rake a 90-second one-person task.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Standard dual auxiliary lines let contractors add augers, breakers, rippers, and rakes without expensive aftermarket plumbing kits—turning one excavator into a four-trade fleet.</p>
+
+<h2>Safe Attachment Swaps and Transport Planning</h2>
+HTML
+            . $slotHtml(3, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIBoomSwing-03.webp', '16:9 close-up industrial photo of a quick-coupler excavator attachment kit laid neatly on a timber pallet: 8-inch narrow trenching bucket, 24-inch smooth grading bucket, hydraulic earth auger, and ripper tooth, no text.', $refBlue, 'Excavator Buckets and Auxiliary Attachments Kit')
+            . <<<HTML
+<p>Before disconnecting any hydraulic attachment, lower the tool flat to the ground, shut off the Kubota D902 engine, turn the ignition key to ON without cranking, and cycle the auxiliary control both directions to bleed trapped line pressure. Always confirm quick-coupler locking pins are visually seated and curl the attachment six inches off the soil to test engagement before swinging near crew or trucks.</p>
+<p>Remember that carrying an auger drive, two extra buckets, and a breaker adds 400 to 700 pounds to your trailer deck—factor that total into your <a href="{$urlSup3}">trailer payload and attachment hauling guide</a> before rolling out.</p>
+<p>Consider a fence and hardscape contractor installing 42 cedar privacy posts and a French drain along a sloped backyard border. Using a TERROR XVII PRO Canopy with an 8-inch trenching bucket, hydraulic thumb, and 9-inch auger, the two-person crew offset the boom flush against the property line, drilled all 42 holes cleanly through root-packed clay, and moved excavated cobbles straight into a dump trailer—cutting a typical four-day manual job down to a day and a half.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Always relieve hydraulic pressure before uncoupling lines, verify coupler lock engagement off the ground, and include attachment weights in your trailer payload total.</p>
+
+<h2>Conclusion</h2>
+<p>Independent boom swing, a factory hydraulic thumb, and dual auxiliary hydraulic lines are what make the TYPHON TERROR XVII PRO far more versatile than a basic trenching machine. By parking parallel to walls, clamping debris cleanly with the thumb, and matching narrow buckets, grading buckets, augers, and breakers to each job, contractors cut manual labor dramatically while protecting finished residential landscapes.</p>
+
+<h2>Frequently Asked Questions</h2>
+<p><strong>Can I use the boom swing while the dozer blade is lowered?</strong><br />Yes. Lowering the front dozer blade stabilizes the undercarriage while independent boom swing offsets the digging arm left or right along walls, fences, and footings.</p>
+<p><strong>What narrow bucket width works best in sticky clay?</strong><br />A 12-inch trenching bucket dumps sticky wet clay more easily than an ultra-narrow 6-inch bucket, while an 8-inch bucket excels in loam, sandy soil, and narrow electrical conduit trenches.</p>
+<p><strong>How do I switch from the hydraulic thumb to a hydraulic auger?</strong><br />Shut down the engine, relieve auxiliary circuit pressure with the key in the ON position, uncouple the quick-connect hydraulic hoses from the thumb cylinder, pin the thumb retracted, and attach the auger hoses.</p>
+<p><strong>Can I order extra buckets and attachments on the same shipment as my excavator?</strong><br />Yes. Bundling narrow trenching buckets, grading buckets, rakes, or augers with your TERROR XVII PRO shipment from Commerce, CA saves significantly compared to paying separate LTL freight later.</p>
+HTML,
+    ],
+
+    // =========================================================================
+    // DRAFT #40 — SUPPORT ARTICLE #3 (TOWING & SAFETY)
+    // =========================================================================
+    40 => [
+        'blog_role'        => 'support',
+        'pillar_url'       => $urlPillar,
+        'seo_title'        => 'Trailer Sizing, 4-Point Grade-70 Tie-Downs, and Daily Safety Checks for the 4,000 lb TERROR XVII PRO',
+        'slug'             => 'typhon-terror-xvii-pro-trailer-sizing-towing-safety',
+        'category'         => 'OPERATION GUIDE',
+        'meta_description' => 'Complete contractor transport and jobsite safety guide for the 3,800-4,000 lb TYPHON TERROR XVII PRO: tandem trailer GVWR math, DOT 4-point Grade-70 chains, ramp loading, 811 locates, and slope rules.',
+        'reading_time_min' => 8,
+        'featured_image'   => $refSpecs,
+        'image_slots'      => [
+            ['index' => 1, 'slot' => 'hero', 'sku' => 'TYPH-1702R Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-01.webp', 'prompt' => '16:9 photorealistic commercial transport photo of a crimson-red TYPHON TERROR XVII PRO Prestige 4,000 lb mini excavator properly centered on a 10,000 lb tandem-axle steel equipment trailer with four Grade-70 tie-down chains secured, crisp daylight, no text.'],
+            ['index' => 2, 'slot' => 'jobsite', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-02.webp', 'prompt' => '16:9 close-up detail shot of 5/16 inch Grade-70 yellow-zinc steel transport chain and ratchet binder hooked cleanly between a mini excavator undercarriage tie-down lug and heavy trailer D-ring, no watermarks.'],
+            ['index' => 3, 'slot' => 'detail', 'sku' => 'TYPH-1701G Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-03.webp', 'prompt' => '16:9 jobsite safety photo of an operator wearing hi-vis vest and hard hat walking around a green mini excavator beside painted 811 utility locate flags before starting a residential trench, crisp morning light, no text.'],
+        ],
+        'internal_links'   => [
+            ['type' => 'pillar',  'anchor' => 'complete TYPHON TERROR XVII PRO contractor guide', 'url' => $urlPillar],
+            ['type' => 'product', 'anchor' => 'TYPHON TERROR XVII PRO', 'url' => $urlStore],
+            ['type' => 'support', 'anchor' => 'attachment kit weights and bucket selection guide', 'url' => $urlSup2],
+            ['type' => 'support', 'anchor' => 'daily inspection and track tension guide', 'url' => $urlSup4],
+        ],
+        'article_html'     =>
+            $slotHtml(1, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-01.webp', '16:9 photorealistic commercial transport photo of a crimson-red TYPHON TERROR XVII PRO Prestige 4,000 lb mini excavator properly centered on a 10,000 lb tandem-axle steel equipment trailer with four Grade-70 tie-down chains secured, crisp daylight, no text.', $refRed, 'TYPHON TERROR XVII PRO Transport and Trailer Setup')
+            . <<<HTML
+<p>Hauling a compact excavator between two residential jobsites in one day is where small crews beat large excavation companies on speed and overhead. At 3,800 pounds for the Canopy PRO and 4,000 pounds for the Prestige A/C Cabin, the <a href="{$urlStore}">TYPHON TERROR XVII PRO</a> moves cleanly without a CDL Class A tractor. Still, miscalculating trailer payload or relying on worn nylon straps invites bent axles, failed roadside DOT inspections, or dangerous ramp shifts.</p>
+
+<p>As part of our <a href="{$urlPillar}">complete TYPHON TERROR XVII PRO contractor guide</a>, this operations checklist covers exact tandem trailer GVWR math, four-point Grade-70 chain tie-downs, controlled ramp loading, and daily jobsite safety habits.</p>
+
+<p>Standardizing transport and pre-shift safety takes only ten minutes and protects your crew, your tow vehicle, and your machine investment.</p>
+
+<h2>Calculating Real Trailer GVWR and Payload Capacity</h2>
+<p>A common mistake among first-time buyers is comparing the excavator's 4,000 lb operating weight against a trailer's Gross Vehicle Weight Rating (GVWR) instead of its <strong>net payload capacity</strong>. A sturdy 16-to-18 foot steel tandem equipment trailer weighs roughly 1,900 to 2,400 pounds empty. Once you add spare buckets, an auger from our <a href="{$urlSup2}">attachment kit weights and bucket selection guide</a>, and heavy chains, cargo weight easily reaches 4,600 to 4,800 pounds.</p>
+<ul>
+  <li><strong>3,500 lb Single-Axle Landscape Trailer:</strong> Roughly 2,400 lb payload—completely unsafe and severely overloaded.</li>
+  <li><strong>7,000 lb Tandem-Axle Trailer:</strong> Roughly 4,800–5,100 lb net payload—workable for the bare machine plus one spare bucket with working electric brakes.</li>
+  <li><strong>10,000 lb Tandem-Axle Equipment Trailer (Recommended):</strong> Roughly 7,400–7,800 lb net payload—carries the 4,000 lb Prestige A/C unit, full attachment kit, fuel cans, and chains with safe braking headroom.</li>
+</ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Always subtract the trailer's empty curb weight from GVWR, and choose a 10,000 lb tandem-axle equipment trailer with electric brakes when hauling the TERROR XVII PRO plus attachments.</p>
+
+<h2>Ramp Loading Discipline and Weight Distribution</h2>
+HTML
+            . $slotHtml(2, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-02.webp', '16:9 close-up detail shot of 5/16 inch Grade-70 yellow-zinc steel transport chain and ratchet binder hooked cleanly between a mini excavator undercarriage tie-down lug and heavy trailer D-ring, no watermarks.', $refSpecs, 'TYPHON TERROR XVII PRO Weight and Dimensions')
+            . <<<HTML
+<p>Most loading accidents happen during the five seconds the excavator crosses the transition from ramps onto the trailer deck. Always park the tow truck and trailer on flat, firm ground, engage the truck's parking brake, chock the trailer wheels, and deploy the rear trailer stabilizer drop jacks so the truck's rear axle cannot lift off the pavement.</p>
+<p>Keep the heavier counterweight end uphill, hold the bucket low just above the deck, and crawl up slowly in low-speed travel without steering sharply on steel ramps. Once parked slightly ahead of the tandem axle centerline—targeting <strong>10% to 15% tongue weight</strong> on the hitch—lower both the dozer blade and bucket flat onto the deck boards and relieve hydraulic pressure.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Deploy rear trailer drop jacks, creep smoothly in low travel speed with the boom low, and balance the machine for 10%–15% tongue weight before lowering the bucket and blade onto the deck.</p>
+
+<h2>Four-Point Grade-70 Tie-Down Chains and Binders</h2>
+<p>Fabric ratchet straps abrade quickly against sharp steel track frames and dozer corners. Under commercial transport standards, secure the 3,800–4,000 lb chassis using <strong>four independent 5/16-inch Grade-70 transport chains</strong> (minimum 4,700 lb working load limit each) with ratchet binders anchored at opposing 45-degree corners from the undercarriage tie-down points to rated trailer D-rings or stake pockets.</p>
+<p>Add a dedicated fifth tie-down chain or heavy strap over the curled bucket and boom arm so hydraulic attachments cannot bounce on rough highway expansion joints. Always pull over after the first 10 miles to re-check chain tension once the rubber tracks settle.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Use four independent 5/16-inch Grade-70 chains with ratchet binders on the chassis plus a fifth restraint over the bucket/boom, and re-check tension after 10 miles on the road.</p>
+
+<h2>811 Utility Locates and Trench Edge Safety</h2>
+<p>No residential or commercial dig should ever start without confirmed <strong>811 underground utility locate marks</strong> and a visual check of overhead power lines. Verify red (electric), yellow (gas), blue (water), green (sewer), and orange (communications/fiber) paint flags across the entire swing radius—not just the center of the trench.</p>
+<p>Set excavated spoil piles at least two feet back from trench rims to avoid surcharge cave-ins, and position the tracks perpendicular to questionable trench edges so you can track straight backward away from collapsing soil if needed.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Confirm 811 utility marks before digging, keep spoil piles at least two feet back from trench walls, and keep tracks oriented for a straight retreat on soft ground.</p>
+
+<h2>Slope Stability and Pre-Shift Walkaround Checks</h2>
+HTML
+            . $slotHtml(3, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIITowing-03.webp', '16:9 jobsite safety photo of an operator wearing hi-vis vest and hard hat walking around a green mini excavator beside painted 811 utility locate flags before starting a residential trench, crisp morning light, no text.', $refCanopy, 'Pre-Shift Operator Safety Walkaround')
+            . <<<HTML
+<p>Compact excavators have a narrower track stance than 20-ton machines, making slope discipline non-negotiable. Travel straight up and down inclines with the bucket held 12 inches off the soil—never turn sideways across a steep embankment or swing a heaped bucket downhill perpendicular to the tracks.</p>
+<p>Before turning the key, pair your safety perimeter check with the fluid and undercarriage checks in our <a href="{$urlSup4}">daily inspection and track tension guide</a>, and never leave the seat while the engine is running without resting the bucket and blade on the ground and raising the hydraulic safety lockout armrest.</p>
+<p>Consider a landscaping firm in Colorado that upgraded from a 7,000 lb utility trailer to a 10,000 lb tandem equipment trailer with fold-down steel ramps and built-in stabilizer legs after purchasing their TERROR XVII PRO Prestige. During a routine roadside commercial inspection on I-70, the inspector verified their four Grade-70 chains, fifth boom chain, breakaway battery, and axle weight ratings in under five minutes—sending the crew straight to the jobsite with zero fines or delays.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Travel straight up and down slopes with the bucket low, always raise the hydraulic lockout armrest before exiting the seat, and pass roadside checks cleanly with rated chains and brakes.</p>
+
+<h2>Conclusion</h2>
+<p>Safe mobilization and disciplined jobsite operation protect both your crew and your schedule. Matching the 3,800–4,000 lb TYPHON TERROR XVII PRO with a 7,000–10,000 lb tandem equipment trailer, four independent Grade-70 chains plus a boom restraint, verified 811 utility locates, and strict slope and lockout habits turns daily moves into smooth, predictable routines.</p>
+
+<h2>Frequently Asked Questions</h2>
+<p><strong>Can a half-ton pickup haul the TYPHON TERROR XVII PRO?</strong><br />A properly equipped half-ton truck with an 8,500–10,500 lb tow rating, Class IV hitch, and electric brake controller can pull a 7,000 lb tandem trailer and 3,800 lb Canopy PRO (~5,900–6,400 lb combined). For daily commercial hauling with multiple attachments, a 3/4-ton truck and 10,000 lb trailer provide superior braking stability.</p>
+<p><strong>Are nylon ratchet straps legal for tying down a 4,000 lb excavator?</strong><br />Even where straps meet numeric WLL ratings, steel track frames and sharp dozer edges quickly cut webbing. Commercial operators strongly prefer 5/16-inch Grade-70 transport chains and ratchet binders for durability and DOT compliance.</p>
+<p><strong>Should the dozer blade face uphill or downhill while digging on a mild slope?</strong><br />Position the front dozer blade downhill and lowered firmly to the ground to level the upper structure and create a solid brace against forward tipping when pulling material uphill.</p>
+<p><strong>How does Commerce, CA freight shipping deliver my machine if I don't have a loading dock?</strong><br />TYPHON Logistics (+1 626-389-2472) coordinates insured flatbed, rollback, or liftgate freight across all 48 contiguous states—just note your unloading setup when ordering.</p>
+HTML,
+    ],
+
+    // =========================================================================
+    // DRAFT #41 — SUPPORT ARTICLE #4 (MAINTENANCE ACCESS & SERVICE INTERVALS)
+    // =========================================================================
+    41 => [
+        'blog_role'        => 'support',
+        'pillar_url'       => $urlPillar,
+        'seo_title'        => 'TYPHON TERROR XVII PRO Maintenance Access, 50/250/500-Hour Service Intervals, and Track Tension Checks',
+        'slug'             => 'typhon-terror-xvii-pro-maintenance-access-service-intervals',
+        'category'         => 'MAINTENANCE',
+        'meta_description' => 'Complete contractor maintenance guide for the TYPHON TERROR XVII PRO: swing-open rear Kubota D902 access, daily 10h greasing, 50h break-in service, 250h/500h fluid specs, and rubber track tension.',
+        'reading_time_min' => 8,
+        'featured_image'   => $refCanopy,
+        'image_slots'      => [
+            ['index' => 1, 'slot' => 'hero', 'sku' => 'TYPH-1701G Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-01.webp', 'prompt' => '16:9 clean shop photography of an army-green TYPHON TERROR XVII PRO mini excavator with its rear service hood swung wide open showing accessible Kubota D902 filters, oil dipstick, and organized contractor service tools, crisp lighting, no text.'],
+            ['index' => 2, 'slot' => 'jobsite', 'sku' => 'TYPH-1702Y Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-02.webp', 'prompt' => '16:9 close-up contractor maintenance photo of a technician pumping NLGI #2 moly grease into the boom kingpost and hydraulic thumb zerk fittings on a yellow mini excavator before a morning shift, no watermarks.'],
+            ['index' => 3, 'slot' => 'detail', 'sku' => 'TYPH-1701B Pro', 'hosting_url' => 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-03.webp', 'prompt' => '16:9 mechanical close-up of a mini excavator rubber track raised slightly off shop floor demonstrating proper 0.5-inch center track roller sag measurement and grease tension valve inspection, no text.'],
+        ],
+        'internal_links'   => [
+            ['type' => 'pillar',  'anchor' => 'complete TYPHON TERROR XVII PRO contractor guide', 'url' => $urlPillar],
+            ['type' => 'product', 'anchor' => 'TYPHON TERROR XVII PRO', 'url' => $urlStore],
+            ['type' => 'support', 'anchor' => 'Kubota D902 engine and hydraulic oil cooler guide', 'url' => $urlSup1],
+            ['type' => 'support', 'anchor' => 'pre-shift safety walkaround checklist', 'url' => $urlSup3],
+        ],
+        'article_html'     =>
+            $slotHtml(1, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-01.webp', '16:9 clean shop photography of an army-green TYPHON TERROR XVII PRO mini excavator with its rear service hood swung wide open showing accessible Kubota D902 filters, oil dipstick, and organized contractor service tools, crisp lighting, no text.', $refCanopy, 'TYPHON TERROR XVII PRO Rear Maintenance Access')
+            . <<<HTML
+<p>When a compact excavator sits idle on a Tuesday morning waiting on a seized bucket pin or a plugged fuel filter, the real cost isn't the \$18 filter—it is the lost crew day and delayed inspection. Preventive maintenance only happens consistently when daily service points are fast and clean to reach. That is why rear-hood accessibility on the <a href="{$urlStore}">TYPHON TERROR XVII PRO</a> directly translates into long-term reliability.</p>
+
+<p>Completing our <a href="{$urlPillar}">complete TYPHON TERROR XVII PRO contractor guide</a>, this maintenance reference lays out daily 10-hour greasing, the mandatory 50-hour break-in service, ongoing 250-hour and 500-hour fluid specifications, radiator/cooler cleaning, and safe rubber track tension adjustments.</p>
+
+<p>Following a simple written hour-meter log keeps the Kubota D902 engine and 2,610 PSI hydraulic circuit running tight for thousands of productive hours.</p>
+
+<h2>Why Swing-Open Maintenance Access Prevents Skipped Checks</h2>
+<p>Machines that bury the oil dipstick, battery disconnect, and fuel/water separator behind bolted sheet metal invite operators to skip morning inspections whenever a schedule runs tight. Opening the rear hood on the TERROR XVII PRO exposes the Kubota D902 dipstick, spin-on oil filter, fuel water separator bowl, air cleaner housing, coolant overflow tank, and cooling stack in seconds.</p>
+<p>Checking fluids with the machine parked on level ground and the boom/bucket rested flat takes less than three minutes—catching low coolant, weeping fittings, or contaminated diesel before turning the key.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Ground-level swing-open rear access turns daily fluid and filter checks into a quick three-minute habit instead of a skipped chore.</p>
+
+<h2>Daily 10-Hour Pin Greasing and Walkaround Routine</h2>
+HTML
+            . $slotHtml(2, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-02.webp', '16:9 close-up contractor maintenance photo of a technician pumping NLGI #2 moly grease into the boom kingpost and hydraulic thumb zerk fittings on a yellow mini excavator before a morning shift, no watermarks.', $refYellow, 'Daily Pin Greasing on Boom and Hydraulic Thumb')
+            . <<<HTML
+<p>Pivot pins and steel bushings carry every pound of 14 kN digging force. Pumping fresh <strong>NLGI #2 molybdenum-disulfide (moly) EP grease</strong> into every boom, dipper, bucket linkage, hydraulic thumb, dozer blade, and kingpost zerk every 8 to 10 operating hours flushes out abrasive grit and water before pins oval out.</p>
+<ul>
+  <li><strong>Wipe Zerks First:</strong> Clean dirt off every grease nipple before snapping the gun coupler on so you don't inject grit straight into bushings.</li>
+  <li><strong>Submerged or Sandy Digging:</strong> Shorten bucket and lower-linkage greasing to every 4 hours whenever working in standing water or wet sand.</li>
+  <li><strong>Drain Fuel Water Separator:</strong> Check the clear bowl daily and bleed any water droplets immediately to protect Kubota fuel injectors.</li>
+</ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Ten minutes with a grease gun loaded with NLGI #2 moly grease every 8–10 hours is the cheapest insurance against loose, slopped-out excavator pins and bushings.</p>
+
+<h2>The Critical 50-Hour Break-In and 250/500-Hour Fluid Intervals</h2>
+<p>The single most important service in any new excavator's life happens at <strong>50 operating hours</strong>. During initial break-in, new engine rings, hydraulic cylinders, and travel final-drive gears shed microscopic assembly wear particles. Flushing those early fluids prevents accelerated pump and bearing wear.</p>
+<ul>
+  <li><strong>50 Hours (Break-In):</strong> Change Kubota D902 engine oil (15W-40 API CK-4 diesel oil) and spin-on filter, replace hydraulic return filter, inspect final drive gear oil, and re-torque dozer and track hardware.</li>
+  <li><strong>Every 250 Hours:</strong> Change engine oil and oil filter, inspect/replace air filter elements, check fan/alternator belt tension, and inspect all hydraulic hoses and clamps.</li>
+  <li><strong>Every 500 Hours:</strong> Replace fuel filter and hydraulic filters, drain and refill ISO VG AW-46 hydraulic oil, and change final drive travel motor gear oil (80W-90 GL-5).</li>
+  <li><strong>Every 1,000 Hours:</strong> Flush and refill 50/50 heavy-duty diesel coolant and verify Kubota valve clearance and relief pressure.</li>
+</ul>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Complete the mandatory 50-hour break-in fluid and filter flush on time, then maintain strict 250-hour engine oil and 500-hour hydraulic/final-drive intervals.</p>
+
+<h2>Cleaning the Radiator and Hydraulic Oil Cooler Stack</h2>
+<p>Dry grass seed, mulch dust, and clay powder pack rapidly into cooling fins during landscaping and trenching jobs. As explained in our <a href="{$urlSup1}">Kubota D902 engine and hydraulic oil cooler guide</a>, clogged fins push both coolant and AW-46 oil temperatures up fast.</p>
+<p>At the end of dusty shifts, blow out the radiator and hydraulic oil cooler from the engine side outward using low-pressure compressed air (under 40 PSI) or a gentle garden hose rinse—never hit delicate aluminum cooling fins with a high-pressure washer.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Blow radiator and hydraulic oil cooler fins clean from the inside out with low-pressure air after dusty workdays to protect engine and hydraulic longevity.</p>
+
+<h2>Inspecting and Adjusting Rubber Track Tension Safely</h2>
+HTML
+            . $slotHtml(3, 'https://img.miniexcavator.org/ebay/Blog/class1/27thDec/TerrorXVIIMaintenance-03.webp', '16:9 mechanical close-up of a mini excavator rubber track raised slightly off shop floor demonstrating proper 0.5-inch center track roller sag measurement and grease tension valve inspection, no text.', $refBlue, 'Rubber Track Tension Inspection and Undercarriage Care')
+            . <<<HTML
+<p>Undercarriage wear accelerates quickly when rubber tracks run outside spec. Tracks that are too loose slap over rollers and risk de-tracking when turning on gravel or slopes; tracks pumped overly tight strain travel motor bearings and snap internal steel guide cords.</p>
+<p>To check tension weekly alongside your <a href="{$urlSup3}">pre-shift safety walkaround checklist</a>, raise one track cleanly off the ground using the boom and bucket and measure the gap between the bottom middle track roller and the inner rubber lug—targeting roughly <strong>0.4 to 0.8 inches (10–20 mm)</strong> of sag. Pump chassis grease into the tensioner fitting behind the side track-frame cover to tighten, or crack the release valve slowly (never more than one turn and never standing directly in front of the pressurized valve!) to bleed tension.</p>
+<p>Consider a property-maintenance contractor running a TYPHON TERROR XVII PRO Canopy 400 hours per season across four apartment complexes. By logging every 50-, 250-, and 500-hour service on a laminated cab card, greasing pins every morning, and shoveling wet clay out of the track frames before freezing nights, the crew crossed 1,600 hours on the original rubber tracks and hydraulic pump with zero unscheduled shop downtime.</p>
+<p class="key-takeaway"><strong>Key takeaway:</strong> Keep rubber track sag within 0.4–0.8 inches, shovel packed mud out of rollers daily, and always stand to the side when relieving pressurized track-tension grease valves.</p>
+
+<h2>Conclusion</h2>
+<p>Preventive maintenance on the TYPHON TERROR XVII PRO is straightforward, fast, and inexpensive when built into daily crew habits. Swing-open Kubota D902 rear access, daily 10-hour pin greasing, an on-time 50-hour break-in flush, consistent 250- and 500-hour fluid changes, clean cooling fins, and properly tensioned rubber tracks work together to protect resale value and keep your excavator digging profitably season after season.</p>
+
+<h2>Frequently Asked Questions</h2>
+<p><strong>What engine oil viscosity works best for the Kubota D902?</strong><br />Commercial 15W-40 API CJ-4/CK-4 heavy-duty diesel oil covers standard spring, summer, and fall temperatures; switch to 10W-30 diesel oil for consistent sub-freezing winter starts.</p>
+<p><strong>How often should final drive travel motor gear oil be changed?</strong><br />Inspect final drive oil at the initial 50-hour break-in mark and change it every 500 operating hours (or annually) using 80W-90 GL-5 gear oil, positioning the plug level horizontally to verify fill height.</p>
+<p><strong>Why shouldn't I use a pressure washer directly on the radiator or hydraulic cooler?</strong><br />High-pressure water jets bend thin aluminum cooling fins flat, permanently restricting airflow and causing chronic overheating. Always use low-pressure compressed air (under 40 PSI) or a gentle rinse from the inside out.</p>
+<p><strong>Where can I order genuine replacement filters, tracks, or seals for the TERROR XVII PRO?</strong><br />Stocked USA replacement filters, hydraulic hoses, pins, seals, and rubber tracks are available directly through TYPHON Machinery in Commerce, CA (+1 213-214-2203) backed by your 1-Year Commercial Parts Warranty.</p>
 HTML,
     ],
 ];
@@ -413,19 +470,24 @@ foreach ($blogs as $id => $data) {
         continue;
     }
     $wordCount = str_word_count(strip_tags($data['article_html']));
+    $roleBadge = $data['blog_role'] === 'pillar' ? '[PILLAR]' : '[SUPPORT]';
     $draft->update([
-        'subject'       => '[Pro Blog] ' . $data['seo_title'],
+        'subject'       => "{$roleBadge} {$data['seo_title']}",
         'category'      => $data['category'],
         'draft_content' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         'final_content' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         'payload'       => [
-            'engine'           => 'typhon-editorial-pro-v2',
+            'engine'           => 'typhon-blog-template-v3',
+            'blog_role'        => $data['blog_role'],
+            'pillar_url'       => $data['pillar_url'],
             'word_count'       => $wordCount,
             'featured_image'   => $data['featured_image'],
+            'image_slots'      => $data['image_slots'],
+            'internal_links'   => $data['internal_links'],
             'reading_time_min' => $data['reading_time_min'],
             'slug'             => $data['slug'],
             'updated_at_ict'   => now('Asia/Phnom_Penh')->toIso8601String(),
         ],
     ]);
-    echo "UPDATED Draft #{$id}: {$data['seo_title']} ({$wordCount} words)\n";
+    echo "UPDATED Draft #{$id} ({$roleBadge}): {$data['seo_title']} | {$wordCount} words | 3 image slots + hosting links\n";
 }
