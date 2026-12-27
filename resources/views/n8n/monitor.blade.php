@@ -533,6 +533,9 @@
                     <template x-if="activeRun() && activeRun().preview_url">
                         <a :href="activeRun().preview_url" target="_blank" rel="noopener" style="background:#059669;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md">🌐 Live Preview ↗</a>
                     </template>
+                    <template x-if="activeRun() && activeRun().manager_url">
+                        <a :href="activeRun().manager_url" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold">📁 File Manager</a>
+                    </template>
                     <template x-if="activeRun() && activeRun().shop_url && activeRun().site_mode === 'ecommerce'">
                         <a :href="activeRun().shop_url" target="_blank" rel="noopener" style="background:#2563eb;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md">🛒 Shop ↗</a>
                     </template>

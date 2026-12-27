@@ -613,11 +613,19 @@ class N8nWorkspaceController extends Controller
                 $previewUrl = null;
                 $shopUrl = null;
                 $downloadUrl = null;
+                $managerUrl = null;
                 $siteMode = null;
                 if ($e->workflow === 'digital-website-auto-builder' && $draft && is_array($draft->payload) && ! empty($draft->payload['slug'])) {
-                    $previewUrl = $draft->payload['preview_url'] ?? url('/generated-websites/' . $draft->payload['slug'] . '/index.html');
-                    $shopUrl = $draft->payload['shop_url'] ?? null;
-                    $downloadUrl = $draft->payload['download_url'] ?? null;
+                    $wSlug = (string) $draft->payload['slug'];
+                    $wEntry = ltrim((string) ($draft->payload['entry_file'] ?? 'index.html'), '/');
+                    if (is_dir(public_path('generated-websites/' . $wSlug))) {
+                        $previewUrl = url('/generated-websites/' . $wSlug . '/' . $wEntry);
+                        $shopUrl = is_file(public_path('generated-websites/' . $wSlug . '/shop.html'))
+                            ? url('/generated-websites/' . $wSlug . '/shop.html')
+                            : null;
+                        $downloadUrl = route('n8n.websites.download', $wSlug);
+                        $managerUrl = route('n8n.websites.manager', $wSlug);
+                    }
                     $siteMode = $draft->payload['site_mode'] ?? 'ecommerce';
                 }
 
@@ -677,6 +685,7 @@ class N8nWorkspaceController extends Controller
                     'preview_url'   => $previewUrl,
                     'shop_url'      => $shopUrl,
                     'download_url'  => $downloadUrl,
+                    'manager_url'   => $managerUrl,
                     'site_mode'     => $siteMode,
                     'result_url'    => $resultUrl,
                     'doc_url'       => $docUrl,

@@ -358,7 +358,17 @@ class AiWebsiteBuilderService
             return null;
         }
         $data = json_decode((string) File::get($root . '/manifest.json'), true);
-        return is_array($data) ? $data : null;
+        if (! is_array($data)) {
+            return null;
+        }
+        $entry = ltrim((string) ($data['entry_file'] ?? 'index.html'), '/');
+        $data['slug'] = $slug;
+        $data['preview_url'] = url('/generated-websites/' . $slug . '/' . $entry);
+        $data['shop_url'] = File::exists($root . '/shop.html')
+            ? url('/generated-websites/' . $slug . '/shop.html')
+            : ($data['preview_url'] . '#ecwid-store');
+        $data['download_url'] = route('n8n.websites.download', $slug);
+        return $data;
     }
 
     /**
@@ -623,12 +633,10 @@ SH;
 
         $items = [];
         foreach (File::directories($base) as $dir) {
-            $mFile = $dir . '/manifest.json';
-            if (File::exists($mFile)) {
-                $data = json_decode((string) File::get($mFile), true);
-                if (is_array($data)) {
-                    $items[] = $data;
-                }
+            $slug = basename($dir);
+            $data = $this->getSiteManifest($slug);
+            if (is_array($data)) {
+                $items[] = $data;
             }
         }
 
