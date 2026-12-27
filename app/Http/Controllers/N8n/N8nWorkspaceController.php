@@ -446,6 +446,71 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
+     * GET /n8n/file-manager — Central File Manager Menu (All Websites / framework / wordpress / web1, web2...)
+     */
+    public function fileManagerHub(Request $request): View
+    {
+        $svc = app(\App\Services\N8n\AiWebsiteBuilderService::class);
+        $sites = $svc->listGeneratedWebsites();
+        $initialSite = trim((string) $request->query('site', ''));
+        $initialFolder = trim((string) $request->query('folder', 'all'));
+
+        $treeSites = array_map(function (array $s) use ($svc): array {
+            $slug = (string) ($s['slug'] ?? '');
+            $s['files'] = $svc->listSiteFiles($slug);
+            return $s;
+        }, $sites);
+
+        return view('n8n.file-manager-hub', [
+            'sites'         => $treeSites,
+            'initialSite'   => $initialSite,
+            'initialFolder' => in_array($initialFolder, ['all', 'framework', 'wordpress'], true) ? $initialFolder : 'all',
+        ]);
+    }
+
+    /**
+     * GET /n8n/file-manager/download/{scope} — Download Full ZIP of All Websites, /framework, or /wordpress
+     */
+    public function downloadFolderZip(string $scope)
+    {
+        $zipPath = app(\App\Services\N8n\AiWebsiteBuilderService::class)->buildFolderZip($scope);
+        if (! $zipPath || ! is_file($zipPath)) {
+            return back()->with('error', "No websites available inside /{$scope} to zip yet.");
+        }
+        return response()->download($zipPath, basename($zipPath))->deleteFileAfterSend(true);
+    }
+
+    /**
+     * GET /n8n/websites/{slug}/files-list — Return JSON file list for a site
+     */
+    public function listWebsiteFilesJson(string $slug): \Illuminate\Http\JsonResponse
+    {
+        $files = app(\App\Services\N8n\AiWebsiteBuilderService::class)->listSiteFiles($slug);
+        return response()->json(['ok' => true, 'files' => $files]);
+    }
+
+    /**
+     * POST /n8n/websites/{slug}/file-create — Create a new file inside a generated website & rebuild ZIP
+     */
+    public function createWebsiteFile(Request $request, string $slug): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'path'    => ['required', 'string', 'max:240'],
+            'content' => ['nullable', 'string', 'max:500000'],
+        ]);
+        $ok = app(\App\Services\N8n\AiWebsiteBuilderService::class)
+            ->createSiteFile($slug, $validated['path'], (string) ($validated['content'] ?? ''));
+        if (! $ok) {
+            return response()->json(['ok' => false, 'message' => 'Invalid file path.'], 422);
+        }
+        return response()->json([
+            'ok'      => true,
+            'message' => 'Created ' . $validated['path'] . ' and updated ZIP.',
+            'files'   => app(\App\Services\N8n\AiWebsiteBuilderService::class)->listSiteFiles($slug),
+        ]);
+    }
+
+    /**
      * GET /n8n/websites/{slug}/manager — Real Interactive File Manager (Code + SQL Database + Edit Domain)
      */
     public function websiteFileManager(string $slug): View
@@ -501,7 +566,7 @@ class N8nWorkspaceController extends Controller
     /**
      * POST /n8n/websites/{slug}/meta — Edit Domain, Brand Name, Class, and Ecwid Store ID AFTER creation
      */
-    public function updateWebsiteMeta(Request $request, string $slug): RedirectResponse
+    public function updateWebsiteMeta(Request $request, string $slug)
     {
         $validated = $request->validate([
             'brand_name'     => ['required', 'string', 'max:120'],
@@ -512,7 +577,13 @@ class N8nWorkspaceController extends Controller
         $updated = app(\App\Services\N8n\AiWebsiteBuilderService::class)
             ->updateSiteMeta($slug, $validated, (string) $request->user()->id);
         if (! $updated) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Website package not found.'], 404);
+            }
             return back()->with('error', 'Website package not found.');
+        }
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => "Saved {$slug} ({$updated['domain']}) & rebuilt ZIP!", 'manifest' => $updated]);
         }
         return back()->with('success', "Updated {$slug}: domain set to {$updated['domain']} ({$updated['brand_name']}) & ZIP rebuilt!");
     }
@@ -617,16 +688,14 @@ class N8nWorkspaceController extends Controller
                 $siteMode = null;
                 if ($e->workflow === 'digital-website-auto-builder' && $draft && is_array($draft->payload) && ! empty($draft->payload['slug'])) {
                     $wSlug = (string) $draft->payload['slug'];
-                    $wEntry = ltrim((string) ($draft->payload['entry_file'] ?? 'index.html'), '/');
-                    if (is_dir(public_path('generated-websites/' . $wSlug))) {
-                        $previewUrl = url('/generated-websites/' . $wSlug . '/' . $wEntry);
-                        $shopUrl = is_file(public_path('generated-websites/' . $wSlug . '/shop.html'))
-                            ? url('/generated-websites/' . $wSlug . '/shop.html')
-                            : null;
-                        $downloadUrl = route('n8n.websites.download', $wSlug);
+                    $m = app(\App\Services\N8n\AiWebsiteBuilderService::class)->getSiteManifest($wSlug);
+                    if ($m) {
+                        $previewUrl = $m['preview_url'] ?? null;
+                        $shopUrl = $m['shop_url'] ?? null;
+                        $downloadUrl = $m['download_url'] ?? route('n8n.websites.download', $wSlug);
                         $managerUrl = route('n8n.websites.manager', $wSlug);
+                        $siteMode = $m['site_mode'] ?? 'ecommerce';
                     }
-                    $siteMode = $draft->payload['site_mode'] ?? 'ecommerce';
                 }
 
                 $wfLower = strtolower((string) $e->workflow);

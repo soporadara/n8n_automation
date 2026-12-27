@@ -81,7 +81,14 @@ class AiWebsiteBuilderService
         $accent = $theme['accent'];
         $dark = $theme['dark'];
 
-        $outDir = public_path('generated-websites/' . $slug);
+        // Always prepare /framework and /wordpress root folders
+        $baseGenDir = public_path('generated-websites');
+        File::ensureDirectoryExists($baseGenDir . '/framework');
+        File::ensureDirectoryExists($baseGenDir . '/wordpress');
+
+        // Store under public/generated-websites/{framework|wordpress}/web{N}
+        $relSitePath = $stack . '/' . $slug;
+        $outDir = $baseGenDir . '/' . $relSitePath;
         File::ensureDirectoryExists($outDir);
 
         $products = $this->resolveFrontProducts($ecwidStoreId);
@@ -146,19 +153,21 @@ class AiWebsiteBuilderService
             $filesCreated = array_map(fn ($f) => $f->getRelativePathname(), array_slice(File::allFiles($outDir), 0, 60));
         }
 
-        // Zip the deployable package (wp-theme/ for WordPress, or full project files for React/Laravel/HTML)
+        // Zip the deployable package (full Code + SQL Database + Plugins)
         $zipName = $this->zipGeneratedProject($outDir, $slug, $stack);
         if ($zipName) {
-            $downloadUrl = url('/generated-websites/' . $slug . '/' . $zipName);
+            $downloadUrl = route('n8n.websites.download', $slug);
         }
 
-        $previewUrl = url('/generated-websites/' . $slug . '/' . ltrim($entryFile, '/'));
+        $previewUrl = url('/generated-websites/' . $relSitePath . '/' . ltrim($entryFile, '/'));
         $shopUrl = $siteMode === 'ecommerce' && File::exists($outDir . '/shop.html')
-            ? url('/generated-websites/' . $slug . '/shop.html')
+            ? url('/generated-websites/' . $relSitePath . '/shop.html')
             : $previewUrl . '#ecwid-store';
         $manifest = [
             'slug'               => $slug,
             'web_name'           => $slug,
+            'folder_group'       => $stack,
+            'relative_dir'       => $relSitePath,
             'brand_name'         => $brandName,
             'domain'             => $domain,
             'website_class'      => $websiteClass,
@@ -258,14 +267,18 @@ class AiWebsiteBuilderService
     }
 
     /**
-     * Allocate next sequential folder/site name: web1, web2, web3...
+     * Allocate next sequential folder/site name: web1, web2, web3... across framework/, wordpress/, and root.
      */
     private function nextWebSlug(string $actorId): string
     {
         $base = public_path('generated-websites');
+        $scanDirs = [$base, $base . '/framework', $base . '/wordpress'];
         $maxExisting = 0;
-        if (File::isDirectory($base)) {
-            foreach (File::directories($base) as $dir) {
+        foreach ($scanDirs as $parent) {
+            if (! File::isDirectory($parent)) {
+                continue;
+            }
+            foreach (File::directories($parent) as $dir) {
                 if (preg_match('/^web(\d+)$/i', basename($dir), $m)) {
                     $maxExisting = max($maxExisting, (int) $m[1]);
                 }
@@ -278,15 +291,38 @@ class AiWebsiteBuilderService
     }
 
     /**
-     * Resolve and validate a generated website directory safely (no path traversal).
+     * Resolve and validate a generated website directory safely across framework/, wordpress/, and legacy root.
      */
     public function resolveSiteDir(string $slug): ?string
     {
         if (! preg_match('/^[A-Za-z0-9._-]+$/', $slug)) {
             return null;
         }
-        $dir = public_path('generated-websites/' . $slug);
-        return File::isDirectory($dir) ? realpath($dir) : null;
+        $base = public_path('generated-websites');
+        foreach ([$base . '/framework/' . $slug, $base . '/wordpress/' . $slug, $base . '/' . $slug] as $candidate) {
+            if (File::isDirectory($candidate) && File::exists($candidate . '/manifest.json')) {
+                return realpath($candidate);
+            }
+        }
+        foreach ([$base . '/framework/' . $slug, $base . '/wordpress/' . $slug, $base . '/' . $slug] as $candidate) {
+            if (File::isDirectory($candidate) && ! in_array($slug, ['framework', 'wordpress', '_assets'], true)) {
+                return realpath($candidate);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Return relative web path under public/generated-websites/ (e.g. framework/web1 or wordpress/web2).
+     */
+    public function resolveSiteRelativeDir(string $slug): ?string
+    {
+        $real = $this->resolveSiteDir($slug);
+        $baseReal = realpath(public_path('generated-websites'));
+        if (! $real || ! $baseReal) {
+            return null;
+        }
+        return ltrim(str_replace('\\', '/', substr($real, strlen($baseReal))), '/');
     }
 
     /**
@@ -351,10 +387,70 @@ class AiWebsiteBuilderService
         return true;
     }
 
+    public function createSiteFile(string $slug, string $relativePath, string $content = ''): bool
+    {
+        $root = $this->resolveSiteDir($slug);
+        $clean = ltrim(str_replace('\\', '/', trim($relativePath)), '/');
+        if (! $root || $clean === '' || str_contains($clean, '..') || ! preg_match('/^[A-Za-z0-9._\/-]+$/', $clean)) {
+            return false;
+        }
+        $target = $root . '/' . $clean;
+        File::ensureDirectoryExists(dirname($target));
+        File::put($target, $content);
+        $manifest = $this->getSiteManifest($slug);
+        $this->zipGeneratedProject($root, $slug, (string) ($manifest['stack'] ?? 'framework'));
+        return true;
+    }
+
+    /**
+     * Build a full ZIP archive for 'all' websites, 'framework', or 'wordpress'.
+     */
+    public function buildFolderZip(string $scope): ?string
+    {
+        if (! class_exists(\ZipArchive::class) || ! in_array($scope, ['all', 'framework', 'wordpress'], true)) {
+            return null;
+        }
+        $sites = $this->listGeneratedWebsites();
+        $filtered = array_values(array_filter($sites, function (array $s) use ($scope): bool {
+            if ($scope === 'all') {
+                return true;
+            }
+            return ($s['folder_group'] ?? 'framework') === $scope;
+        }));
+        if (empty($filtered)) {
+            return null;
+        }
+
+        $tmpZip = storage_path('app/kiuq-' . $scope . '-websites-' . now('Asia/Phnom_Penh')->format('Ymd-His') . '.zip');
+        File::ensureDirectoryExists(dirname($tmpZip));
+        $zip = new \ZipArchive();
+        if ($zip->open($tmpZip, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            return null;
+        }
+        foreach ($filtered as $site) {
+            $slug = (string) ($site['slug'] ?? '');
+            $group = (string) ($site['folder_group'] ?? 'framework');
+            $dir = $this->resolveSiteDir($slug);
+            if (! $dir) {
+                continue;
+            }
+            foreach (File::allFiles($dir) as $f) {
+                $rel = str_replace('\\', '/', $f->getRelativePathname());
+                if (str_contains($rel, 'node_modules/') || str_ends_with($rel, '.zip')) {
+                    continue;
+                }
+                $zip->addFile($f->getRealPath(), 'All_Websites/' . $group . '/' . $slug . '/' . $rel);
+            }
+        }
+        $zip->close();
+        return File::exists($tmpZip) ? $tmpZip : null;
+    }
+
     public function getSiteManifest(string $slug): ?array
     {
         $root = $this->resolveSiteDir($slug);
-        if (! $root || ! File::exists($root . '/manifest.json')) {
+        $relDir = $this->resolveSiteRelativeDir($slug);
+        if (! $root || ! $relDir || ! File::exists($root . '/manifest.json')) {
             return null;
         }
         $data = json_decode((string) File::get($root . '/manifest.json'), true);
@@ -362,12 +458,18 @@ class AiWebsiteBuilderService
             return null;
         }
         $entry = ltrim((string) ($data['entry_file'] ?? 'index.html'), '/');
+        $stack = strtolower((string) ($data['stack'] ?? 'framework'));
+        $group = str_starts_with($relDir, 'wordpress/') || $stack === 'wordpress' ? 'wordpress' : 'framework';
         $data['slug'] = $slug;
-        $data['preview_url'] = url('/generated-websites/' . $slug . '/' . $entry);
+        $data['web_name'] = $data['web_name'] ?? $slug;
+        $data['folder_group'] = $group;
+        $data['relative_dir'] = $relDir;
+        $data['preview_url'] = url('/generated-websites/' . $relDir . '/' . $entry);
         $data['shop_url'] = File::exists($root . '/shop.html')
-            ? url('/generated-websites/' . $slug . '/shop.html')
+            ? url('/generated-websites/' . $relDir . '/shop.html')
             : ($data['preview_url'] . '#ecwid-store');
         $data['download_url'] = route('n8n.websites.download', $slug);
+        $data['manager_url'] = route('n8n.websites.manager', $slug);
         return $data;
     }
 
@@ -622,26 +724,35 @@ SH;
     }
 
     /**
-     * List all generated websites ready for live preview / download.
+     * List all generated websites across framework/, wordpress/, and legacy root folders.
      */
     public function listGeneratedWebsites(): array
     {
         $base = public_path('generated-websites');
-        if (! File::isDirectory($base)) {
-            return [];
-        }
+        File::ensureDirectoryExists($base . '/framework');
+        File::ensureDirectoryExists($base . '/wordpress');
 
+        $seen = [];
         $items = [];
-        foreach (File::directories($base) as $dir) {
-            $slug = basename($dir);
-            $data = $this->getSiteManifest($slug);
-            if (is_array($data)) {
-                $items[] = $data;
+        foreach ([$base . '/framework', $base . '/wordpress', $base] as $parent) {
+            if (! File::isDirectory($parent)) {
+                continue;
+            }
+            foreach (File::directories($parent) as $dir) {
+                $slug = basename($dir);
+                if (in_array($slug, ['framework', 'wordpress', '_assets'], true) || isset($seen[$slug])) {
+                    continue;
+                }
+                $data = $this->getSiteManifest($slug);
+                if (is_array($data)) {
+                    $seen[$slug] = true;
+                    $items[] = $data;
+                }
             }
         }
 
         usort($items, fn ($a, $b) => strcmp((string) ($b['built_at'] ?? ''), (string) ($a['built_at'] ?? '')));
-        return array_slice($items, 0, 20);
+        return array_slice($items, 0, 50);
     }
 
     private function resolveFrontProducts(string $ecwidStoreId): array
@@ -1059,7 +1170,7 @@ PHP);
                 $style = $active === $k ? "color:{$accent};font-weight:800;" : 'color:#cbd5e1;';
                 $links .= "<a href=\"{$href}\" style=\"text-decoration:none;font-size:13.5px;font-weight:600;{$style}\">{$label}</a>";
             }
-            return <<<HTML
+            $html = str_replace('../_assets/', '/generated-websites/_assets/', <<<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1089,7 +1200,8 @@ PHP);
 <footer><div style="max-width:1240px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;"><span>© 2026 {$brandEsc} ({$domainEsc})</span><span>{$cls} · Full-Menu E-Commerce Storefront</span></div></footer>
 </body>
 </html>
-HTML;
+HTML);
+            return $html;
         };
 
         // 1. shop.html — Dedicated Live Store Script Page (target of "See More" buttons!)
@@ -1167,7 +1279,7 @@ HTML;
             ? $customStoreScript
             : "<div id=\"my-store-{$storeId}\"></div>\n                <script type=\"text/javascript\">\n                    window.xProductBrowser && xProductBrowser(\"categoriesPerRow=3\",\"views=grid(20,3) list(60) table(60)\",\"categoryView=grid\",\"searchView=list\",\"id=my-store-{$storeId}\");\n                </script>";
 
-        return <<<HTML
+        $html = str_replace('../_assets/', '/generated-websites/_assets/', <<<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1749,6 +1861,7 @@ HTML;
     </script>
 </body>
 </html>
-HTML;
+HTML);
+        return $html;
     }
 }

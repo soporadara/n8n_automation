@@ -404,7 +404,7 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
-                            <a href="{{ route('n8n.websites.manager', $sSlug) }}"
+                            <a href="{{ route('n8n.file-manager', ['site' => $sSlug, 'folder' => $site['folder_group'] ?? 'framework']) }}"
                                style="background:#0f172a;color:#fff;text-decoration:none;"
                                class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold">
                                 📁 File Manager
@@ -413,11 +413,11 @@
                                class="n8n-btn-primary justify-center text-xs" style="text-decoration:none;">
                                 ⬇ Code+DB .zip
                             </a>
-                            <a href="{{ url('/generated-websites/' . $sSlug . '/' . ltrim((string) ($site['entry_file'] ?? 'index.html'), '/')) }}" target="_blank" rel="noopener"
+                            <a href="{{ !empty($site['preview_url']) ? $site['preview_url'] : url('/generated-websites/' . ($site['relative_dir'] ?? $sSlug) . '/' . ltrim((string) ($site['entry_file'] ?? 'index.html'), '/')) }}" target="_blank" rel="noopener"
                                class="n8n-btn-secondary justify-center text-xs" style="text-decoration:none;">
                                 🌐 Preview ↗
                             </a>
-                            <a href="{{ !empty($site['shop_url']) ? $site['shop_url'] : url('/generated-websites/' . $sSlug . '/index.html#ecwid-store') }}" target="_blank" rel="noopener"
+                            <a href="{{ !empty($site['shop_url']) ? $site['shop_url'] : url('/generated-websites/' . ($site['relative_dir'] ?? $sSlug) . '/index.html#ecwid-store') }}" target="_blank" rel="noopener"
                                class="n8n-btn-secondary justify-center text-xs" style="text-decoration:none;color:#2563eb;">
                                 🛒 Store ↗
                             </a>

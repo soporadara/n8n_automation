@@ -43,6 +43,24 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.stats.view|digital.content.approve|admin.ai.configure')
             ->name('digital.content-schedule');
 
+        // Central File Manager Hub (All Websites / framework / wordpress / web1, web2...) + Editable Table + Full ZIPs
+        Route::get('/file-manager', [N8nWorkspaceController::class, 'fileManagerHub'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('file-manager');
+
+        Route::get('/file-manager/download/{scope}', [N8nWorkspaceController::class, 'downloadFolderZip'])
+            ->whereIn('scope', ['all', 'framework', 'wordpress'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('file-manager.download-folder');
+
+        Route::get('/websites/{slug}/files-list', [N8nWorkspaceController::class, 'listWebsiteFilesJson'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('websites.files.list');
+
+        Route::post('/websites/{slug}/file-create', [N8nWorkspaceController::class, 'createWebsiteFile'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('websites.file.create');
+
         // Interactive Code & Database File Manager + Post-Creation Domain Editor
         Route::get('/websites/{slug}/manager', [N8nWorkspaceController::class, 'websiteFileManager'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')

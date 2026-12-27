@@ -208,6 +208,12 @@
                     <svg class="w-3 h-3 transition-transform" :class="openGroups.pipelines ? '' : '-rotate-90'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
                 <div x-show="collapsed || openGroups.pipelines" class="space-y-1">
+                    <a href="{{ route('n8n.file-manager') }}" title="File Manager (All Websites / framework / wordpress)"
+                       :class="collapsed ? 'justify-center px-0' : ''"
+                       class="nav-pill {{ request()->routeIs('n8n.file-manager', 'n8n.websites.manager') ? 'active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                        <span x-show="!collapsed">File Manager</span>
+                    </a>
                     <a href="{{ route('n8n.digital', ['tab' => 'websites']) }}" title="Auto-Built Websites"
                        :class="collapsed ? 'justify-center px-0' : ''"
                        class="nav-pill {{ request()->routeIs('n8n.digital') && request()->query('tab') === 'websites' ? 'active' : '' }}">
