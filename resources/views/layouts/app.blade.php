@@ -325,7 +325,7 @@
         </header>
 
         <!-- Page Content -->
-        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+        <main class="flex-1 w-full @yield('main_class', 'p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto')">
             @if(session('success'))
                 <div class="mb-5 px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm font-medium">
                     {{ session('success') }}
