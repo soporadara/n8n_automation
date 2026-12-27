@@ -1260,12 +1260,18 @@ class N8nWorkspaceController extends Controller
     public function viewDraftDoc(AiDraft $draft): View
     {
         [$docTitle, $metaDescription, $renderedHtml] = $this->formatDraftAsDocument($draft);
+        $raw = (string) ($draft->final_content ?: $draft->draft_content ?: '');
+        $blogMeta = json_decode($raw, true);
+        if (! is_array($blogMeta)) {
+            $blogMeta = [];
+        }
 
         return view('n8n.draft-doc', [
             'draft'           => $draft,
             'docTitle'        => $docTitle,
             'metaDescription' => $metaDescription,
             'renderedHtml'    => $renderedHtml,
+            'blogMeta'        => $blogMeta,
         ]);
     }
 

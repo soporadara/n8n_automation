@@ -1,68 +1,96 @@
 <?php
 
+use App\Jobs\BuildWebsiteWithAgyJob;
+use App\Jobs\DispatchN8nWebhookJob;
+use App\Models\Ai\AiEvent;
+use App\Models\Ai\AiSetting;
+use App\Services\N8n\ShiftScheduleService;
 use Illuminate\Support\Facades\Schedule;
+use Symfony\Component\Process\Process;
 
-// Daily 19:00 Cambodia (Asia/Phnom_Penh, UTC+7): Auto-create 1 high-quality e-commerce website per day via Antigravity agy CLI
+/**
+ * KIUQ Autonomous 24-Hour Shift Schedule (Asia/Phnom_Penh, UTC+7):
+ *   - Day Shift:    07:30 -> 19:30 (ACTIVE)
+ *   - 2-Hour Stop:  19:30 -> 21:30 (PAUSED / COOLDOWN)
+ *   - Night Shift:  21:30 -> 06:00 (ACTIVE)
+ *   - Morning Rest: 06:00 -> 07:30 (PAUSED / MAINTENANCE)
+ */
+
+// 1. Master Autonomous Terminal & Antigravity (`agy` CLI) Tick — runs every 30 minutes strictly inside active shifts
 Schedule::call(function () {
-    if (! \App\Models\Ai\AiSetting::isAutomationEnabled()) {
+    if (! AiSetting::isAutomationEnabled()) {
+        return;
+    }
+    $shift = app(ShiftScheduleService::class)->status();
+    if (! $shift['active']) {
+        return;
+    }
+
+    $runner = base_path('scripts/kiuq-autonomous-runner.sh');
+    if (is_executable($runner)) {
+        $proc = new Process([$runner, 'tick'], base_path());
+        $proc->setTimeout(25);
+        $proc->run();
+    }
+})
+    ->everyThirtyMinutes()
+    ->timezone('Asia/Phnom_Penh')
+    ->name('kiuq-autonomous-agy-shift-tick')
+    ->withoutOverlapping();
+
+// 2. Daily 07:30 AM Cambodia (Shift Start): Auto-create 1 unique website via Antigravity `agy` CLI
+Schedule::call(function () {
+    if (! AiSetting::isAutomationEnabled()) {
+        return;
+    }
+    if (! app(ShiftScheduleService::class)->isWithinWorkingShift()) {
         return;
     }
     $today = now('Asia/Phnom_Penh')->toDateString();
-    if (\App\Models\Ai\AiSetting::getValue('website_factory_last_date') === $today) {
+    if (AiSetting::getValue('website_factory_last_date') === $today) {
         return;
     }
-    $event = \App\Models\Ai\AiEvent::create([
+    $event = AiEvent::create([
         'workflow'   => 'digital-website-auto-builder',
         'department' => 'digital',
         'platform'   => 'website',
-        'ref_id'     => 'daily-1900-' . $today,
+        'ref_id'     => 'daily-0730-' . $today,
         'status'     => 'running',
         'model'      => 'antigravity-agy-cli',
         'created_at' => now(),
     ]);
-    \App\Jobs\BuildWebsiteWithAgyJob::dispatch([], 'scheduler-1900', $event->id);
+    BuildWebsiteWithAgyJob::dispatch([], 'scheduler-0730', $event->id);
 })
-    ->dailyAt('19:00')
+    ->dailyAt('07:30')
     ->timezone('Asia/Phnom_Penh')
-    ->name('kiuq-daily-website-factory-1900')
+    ->name('kiuq-daily-website-factory-0730')
     ->withoutOverlapping();
 
-// Custom Day & Time Content Production Scheduler (Mon-Sun + User-Chosen Time, Asia/Phnom_Penh)
+// 3. Daily 19:00 Cambodia (30 mins before the 19:30-21:30 2-hour break): 7-Channel Social Hub & Content Calendar
 Schedule::call(function () {
-    if (! \App\Models\Ai\AiSetting::isAutomationEnabled()) {
+    if (! AiSetting::isAutomationEnabled()) {
         return;
     }
-    if (\App\Models\Ai\AiSetting::getValue('content_schedule_enabled', 'true') !== 'true') {
+    if (AiSetting::getValue('content_schedule_enabled', 'true') !== 'true') {
+        return;
+    }
+    if (! app(ShiftScheduleService::class)->isWithinWorkingShift()) {
         return;
     }
     $now = now('Asia/Phnom_Penh');
-    $days = json_decode((string) (\App\Models\Ai\AiSetting::getValue('content_schedule_days') ?: '["Mon","Wed","Fri"]'), true) ?: ['Mon'];
-    $targetTime = \App\Models\Ai\AiSetting::getValue('content_schedule_time', '19:00') ?: '19:00';
     $todayKey = $now->toDateString();
-
-    if (! in_array($now->format('D'), $days, true)) {
-        return;
-    }
-    if ($now->format('H:i') < $targetTime) {
-        return;
-    }
-    if (\App\Models\Ai\AiSetting::getValue('content_schedule_last_date') === $todayKey) {
+    if (AiSetting::getValue('content_schedule_last_date') === $todayKey) {
         return;
     }
 
-    \App\Models\Ai\AiSetting::setValue('content_schedule_last_date', $todayKey, 'scheduler-content');
-    \App\Jobs\DispatchN8nWebhookJob::dispatch('smm-calendar', [
-        'campaign'  => "Scheduled Content Production ({$todayKey})",
-        'models'    => ['TY-100 Mini Excavator', 'Skid Steer', 'Wheel Loader', 'Forklift'],
+    AiSetting::setValue('content_schedule_last_date', $todayKey, 'scheduler-1900');
+    DispatchN8nWebhookJob::dispatch('smm-calendar', [
+        'campaign'  => "Daily 19:00 ICT Social Hub ({$todayKey})",
+        'models'    => ['TYPHON TERROR XVII PRO', 'TYPHON STOMP V900', 'TYPHON KUVUO 4.0', 'TYPHON ThunderDump LIFT'],
         'platforms' => ['Facebook', 'Instagram', 'X', 'Tumblr', 'YouTube', 'Pinterest', 'TikTok'],
-    ], 'scheduler-content');
-    \App\Jobs\DispatchN8nWebhookJob::dispatch('blog-brief', [
-        'topic'         => "Scheduled Heavy Equipment SEO Guide ({$todayKey})",
-        'website_class' => \App\Models\Ai\AiSetting::getValue('content_schedule_class', 'Class 1') ?: 'Class 1',
-        'website'       => 'typhonmachinery.com',
-    ], 'scheduler-content');
+    ], 'scheduler-1900');
 })
-    ->everyFiveMinutes()
+    ->dailyAt('19:00')
     ->timezone('Asia/Phnom_Penh')
-    ->name('kiuq-custom-content-schedule')
+    ->name('kiuq-daily-social-hub-1900')
     ->withoutOverlapping();

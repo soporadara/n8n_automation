@@ -1,0 +1,118 @@
+{
+  "name": "IM-07 Master Autonomous Terminal & Antigravity Orchestrator (07:30-19:30 / 21:30-06:00 ICT)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "shift-cron-trigger",
+      "name": "Every 30m Autonomous Pulse (ICT)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "autonomous-control",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "manual-webhook-trigger",
+      "name": "Webhook: Manual Autonomous Control",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 500],
+      "webhookId": "im-07-autonomous-control"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Enforce Cambodia (Asia/Phnom_Penh, UTC+7) Shift Windows:\n// Day Shift:   07:30 -> 19:30 (ACTIVE)\n// 2-Hr Break:  19:30 -> 21:30 (PAUSED)\n// Night Shift: 21:30 -> 06:00 (ACTIVE)\n// Rest Window: 06:00 -> 07:30 (PAUSED)\nconst body = $input.first().json.body || $input.first().json || {};\nconst force = Boolean(body.force);\nconst nowUtc = new Date();\nconst ictMs = nowUtc.getTime() + (7 * 60 * 60 * 1000);\nconst ict = new Date(ictMs);\nconst h = ict.getUTCHours();\nconst m = ict.getUTCMinutes();\nconst mins = h * 60 + m;\n\nlet phase = 'morning_rest';\nlet active = false;\nif (mins >= 450 && mins < 1170) {\n  phase = 'day_shift';\n  active = true;\n} else if (mins >= 1170 && mins < 1290) {\n  phase = 'break_2h';\n  active = false;\n} else if (mins >= 1290 || mins < 360) {\n  phase = 'night_shift';\n  active = true;\n}\n\nconst action = String(body.action || 'tick');\nconst topic = String(body.topic || '');\nconst stack = String(body.stack || 'framework');\n\nreturn [{\n  json: {\n    active: active || force,\n    forced: force,\n    phase,\n    now_ict: ict.toISOString().replace('T', ' ').slice(0, 19) + ' ICT',\n    action,\n    topic,\n    stack,\n    runner_cmd: `/Applications/XAMPP/xamppfiles/htdocs/n8n_automation/scripts/kiuq-autonomous-runner.sh`\n  }\n}];"
+      },
+      "id": "shift-window-gate",
+      "name": "Shift Window Gate (07:30-19:30 & 21:30-06:00 ICT)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 380]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.active }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-active-shift",
+      "name": "Inside Active Shift?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 380]
+    },
+    {
+      "parameters": {
+        "command": "={{ ($json.forced ? 'KIUQ_FORCE_RUN=1 ' : '') + $json.runner_cmd + ' ' + $json.action + ($json.topic ? ' \"' + $json.topic.replace(/\"/g, '') + '\"' : '') + ($json.stack ? ' \"' + $json.stack.replace(/\"/g, '') + '\"' : '') }}"
+      },
+      "id": "exec-terminal-antigravity",
+      "name": "Run Local Terminal & Antigravity (agy CLI) in Background",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [980, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.stdout || '{}';\nlet parsed = {};\ntry { parsed = JSON.parse(raw.trim().split('\\n').pop()); } catch (e) { parsed = { raw }; }\nreturn [{ json: { ok: true, executed_at: new Date().toISOString(), result: parsed } }];"
+      },
+      "id": "parse-runner-output",
+      "name": "Parse Autonomous Dispatch Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1240, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, skipped: true, phase: $json.phase, now_ict: $json.now_ict, message: 'Paused during rest/break window (19:30-21:30 or 06:00-07:30 ICT).' } }];"
+      },
+      "id": "cooldown-noop",
+      "name": "2-Hour Break / Rest Cooldown (Paused)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 500]
+    }
+  ],
+  "connections": {
+    "Every 30m Autonomous Pulse (ICT)": {
+      "main": [[{ "node": "Shift Window Gate (07:30-19:30 & 21:30-06:00 ICT)", "type": "main", "index": 0 }]]
+    },
+    "Webhook: Manual Autonomous Control": {
+      "main": [[{ "node": "Shift Window Gate (07:30-19:30 & 21:30-06:00 ICT)", "type": "main", "index": 0 }]]
+    },
+    "Shift Window Gate (07:30-19:30 & 21:30-06:00 ICT)": {
+      "main": [[{ "node": "Inside Active Shift?", "type": "main", "index": 0 }]]
+    },
+    "Inside Active Shift?": {
+      "main": [
+        [{ "node": "Run Local Terminal & Antigravity (agy CLI) in Background", "type": "main", "index": 0 }],
+        [{ "node": "2-Hour Break / Rest Cooldown (Paused)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Run Local Terminal & Antigravity (agy CLI) in Background": {
+      "main": [[{ "node": "Parse Autonomous Dispatch Result", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Phnom_Penh",
+    "executionOrder": "v1"
+  },
+  "active": false
+}
