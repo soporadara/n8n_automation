@@ -237,7 +237,7 @@ class N8nWorkspaceController extends Controller
             'brand_name'     => ['nullable', 'string', 'max:120'],
             'domain'         => ['nullable', 'string', 'max:180'],
             'url'            => ['nullable', 'url', 'max:300'],
-            'stack'          => ['nullable', 'in:react,wordpress,laravel,html,framework'],
+            'stack'          => ['nullable', 'in:framework,wordpress,react,laravel,html'],
             'design_style'   => ['nullable', 'in:auto,alpine_white,caterpillar_bold,emerald_pro,steel_crimson,carbon_studio'],
             'site_mode'      => ['nullable', 'in:ecommerce,landing'],
             'niche'          => ['nullable', 'string', 'max:200'],
@@ -255,7 +255,7 @@ class N8nWorkspaceController extends Controller
             $brandInput = trim((string) ($validated['brand_name'] ?? ''));
             $domainInput = trim((string) ($validated['domain'] ?? ''));
             $classInput = trim((string) ($validated['website_class'] ?? '')) ?: 'Class 1';
-            $stackInput = (string) ($validated['stack'] ?? 'html');
+            $stackInput = (string) ($validated['stack'] ?? 'framework');
             $styleInput = (string) ($validated['design_style'] ?? 'auto');
             $siteModeInput = (string) ($validated['site_mode'] ?? 'ecommerce');
             $nicheInput = trim((string) ($validated['niche'] ?? ''));
@@ -316,7 +316,9 @@ class N8nWorkspaceController extends Controller
 
             $modeLabel = $siteModeInput === 'landing' ? '1-Page Landing Site' : 'Full-Menu E-Commerce Site';
             $sec = $built['manifest']['build_seconds'] ?? 'fast';
-            return back()->with('success', "⚡ Built {$modeLabel} in {$sec}s: {$built['brand_name']} ({$built['domain']}) — open Websites tab for Live Preview & Shop!");
+            $platformLabel = $stackInput === 'wordpress' ? 'WordPress + Plugins' : 'Framework';
+            return redirect()->route('n8n.digital', ['tab' => 'websites'])
+                ->with('success', "⚡ Built {$built['slug']} ({$platformLabel} · {$modeLabel}) in {$sec}s — Code + SQL Database ready in File Manager & .zip!");
         }
 
         if (! AiSetting::isAutomationEnabled()) {
@@ -441,6 +443,90 @@ class N8nWorkspaceController extends Controller
         );
 
         return back()->with('success', 'Content auto-production schedule saved: ' . implode(', ', $validated['days']) . ' at ' . $validated['time'] . ' (Asia/Phnom_Penh).');
+    }
+
+    /**
+     * GET /n8n/websites/{slug}/manager — Real Interactive File Manager (Code + SQL Database + Edit Domain)
+     */
+    public function websiteFileManager(string $slug): View
+    {
+        $svc = app(\App\Services\N8n\AiWebsiteBuilderService::class);
+        $manifest = $svc->getSiteManifest($slug);
+        if (! $manifest) {
+            abort(404, 'Generated website not found.');
+        }
+        $files = $svc->listSiteFiles($slug);
+        $defaultFile = collect($files)->firstWhere('path', 'index.html') ?? ($files[0] ?? null);
+        $initialContent = $defaultFile ? ($svc->readSiteFile($slug, $defaultFile['path'])['content'] ?? '') : '';
+
+        return view('n8n.file-manager', [
+            'slug'           => $slug,
+            'manifest'       => $manifest,
+            'files'          => $files,
+            'initialPath'    => $defaultFile['path'] ?? '',
+            'initialContent' => $initialContent,
+        ]);
+    }
+
+    /**
+     * GET /n8n/websites/{slug}/file?path=... — Read a single file inside a generated website
+     */
+    public function readWebsiteFile(Request $request, string $slug): \Illuminate\Http\JsonResponse
+    {
+        $path = trim((string) $request->query('path', ''));
+        $file = app(\App\Services\N8n\AiWebsiteBuilderService::class)->readSiteFile($slug, $path);
+        if (! $file) {
+            return response()->json(['ok' => false, 'message' => 'File not found.'], 404);
+        }
+        return response()->json(['ok' => true] + $file);
+    }
+
+    /**
+     * POST /n8n/websites/{slug}/file — Save edited source/SQL file & refresh ZIP package
+     */
+    public function saveWebsiteFile(Request $request, string $slug): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'path'    => ['required', 'string', 'max:260'],
+            'content' => ['required', 'string', 'max:500000'],
+        ]);
+        $ok = app(\App\Services\N8n\AiWebsiteBuilderService::class)
+            ->saveSiteFile($slug, $validated['path'], $validated['content']);
+        if (! $ok) {
+            return response()->json(['ok' => false, 'message' => 'Unable to save file.'], 422);
+        }
+        return response()->json(['ok' => true, 'message' => 'Saved ' . $validated['path'] . ' and updated ZIP package.']);
+    }
+
+    /**
+     * POST /n8n/websites/{slug}/meta — Edit Domain, Brand Name, Class, and Ecwid Store ID AFTER creation
+     */
+    public function updateWebsiteMeta(Request $request, string $slug): RedirectResponse
+    {
+        $validated = $request->validate([
+            'brand_name'     => ['required', 'string', 'max:120'],
+            'domain'         => ['required', 'string', 'max:180'],
+            'website_class'  => ['nullable', 'string', 'max:40'],
+            'ecwid_store_id' => ['nullable', 'string', 'max:32'],
+        ]);
+        $updated = app(\App\Services\N8n\AiWebsiteBuilderService::class)
+            ->updateSiteMeta($slug, $validated, (string) $request->user()->id);
+        if (! $updated) {
+            return back()->with('error', 'Website package not found.');
+        }
+        return back()->with('success', "Updated {$slug}: domain set to {$updated['domain']} ({$updated['brand_name']}) & ZIP rebuilt!");
+    }
+
+    /**
+     * GET /n8n/websites/{slug}/download — Download complete Code + SQL Database ZIP archive
+     */
+    public function downloadWebsiteZip(string $slug)
+    {
+        $zipPath = app(\App\Services\N8n\AiWebsiteBuilderService::class)->ensureSiteZipPath($slug);
+        if (! $zipPath || ! is_file($zipPath)) {
+            abort(404, 'Unable to build ZIP archive.');
+        }
+        return response()->download($zipPath, basename($zipPath));
     }
 
     /**

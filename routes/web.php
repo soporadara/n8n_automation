@@ -43,6 +43,27 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.stats.view|digital.content.approve|admin.ai.configure')
             ->name('digital.content-schedule');
 
+        // Interactive Code & Database File Manager + Post-Creation Domain Editor
+        Route::get('/websites/{slug}/manager', [N8nWorkspaceController::class, 'websiteFileManager'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('websites.manager');
+
+        Route::get('/websites/{slug}/file', [N8nWorkspaceController::class, 'readWebsiteFile'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('websites.file.read');
+
+        Route::post('/websites/{slug}/file', [N8nWorkspaceController::class, 'saveWebsiteFile'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('websites.file.save');
+
+        Route::post('/websites/{slug}/meta', [N8nWorkspaceController::class, 'updateWebsiteMeta'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('websites.meta.update');
+
+        Route::get('/websites/{slug}/download', [N8nWorkspaceController::class, 'downloadWebsiteZip'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('websites.download');
+
         Route::get('/digital/monitor-status', [N8nWorkspaceController::class, 'digitalMonitorStatus'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
             ->name('digital.monitor-status');

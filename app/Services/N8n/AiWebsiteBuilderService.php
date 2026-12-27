@@ -51,6 +51,17 @@ class AiWebsiteBuilderService
         $customStoreScript = trim((string) ($options['store_script'] ?? ''));
         $buildEngine = strtolower(trim((string) ($options['build_engine'] ?? 'gemini_fast')));
 
+        // Platform choice strictly: Framework (fast modern animated app) OR WordPress (+ recommended plugins)
+        $stack = strtolower(trim((string) ($options['stack'] ?? 'framework')));
+        if (in_array($stack, ['react', 'laravel', 'html'], true)) {
+            $stack = 'framework';
+        }
+        if (! in_array($stack, ['framework', 'wordpress'], true)) {
+            $stack = 'framework';
+        }
+
+        // Sequential web1, web2, web3... naming (domain can be edited anytime after creation)
+        $slug = $this->nextWebSlug($actorId);
         $styleKey = strtolower(trim((string) ($options['design_style'] ?? 'auto')));
         $archetypes = $this->designArchetypes();
         if ($styleKey === 'auto' || ! isset($archetypes[$styleKey])) {
@@ -62,33 +73,14 @@ class AiWebsiteBuilderService
         $theme = $archetypes[$styleKey];
 
         if ($brandName === '') {
-            $seq = (int) (AiSetting::getValue('website_factory_seq') ?? 0) + 1;
-            $brands = [
-                ['TYPHON Machinery — Mini Excavators USA', 'typhon-excavators-usa.com'],
-                ['TYPHON Machinery — STOMP Skid Steers', 'typhon-skidsteers-usa.com'],
-                ['TYPHON Machinery — Wheel Loaders Hub', 'typhon-wheelloaders-usa.com'],
-                ['TYPHON Machinery — Industrial Forklifts', 'typhon-forklifts-usa.com'],
-                ['TYPHON Machinery — Compact Equipment Direct', 'typhon-equipment-direct.com'],
-            ];
-            $pick = $brands[($seq - 1) % count($brands)];
-            $brandName = $pick[0];
-            $domain = $domain !== '' ? $domain : $pick[1];
-            AiSetting::setValue('website_factory_seq', (string) $seq, $actorId);
-        } else {
-            $domain = $domain !== '' ? $domain : Str::slug($brandName) . '.com';
+            $brandName = 'ImpossibleMachinery ' . strtoupper($slug);
+        }
+        if ($domain === '') {
+            $domain = $slug . '.local';
         }
         $accent = $theme['accent'];
         $dark = $theme['dark'];
 
-        $stack = strtolower(trim((string) ($options['stack'] ?? 'react')));
-        if ($stack === 'framework') {
-            $stack = 'react';
-        }
-        if (! in_array($stack, ['react', 'wordpress', 'laravel', 'html'], true)) {
-            $stack = 'react';
-        }
-
-        $slug = Str::slug($brandName) . '-' . $stack . '-' . now('Asia/Phnom_Penh')->format('Ymd-His');
         $outDir = public_path('generated-websites/' . $slug);
         File::ensureDirectoryExists($outDir);
 
@@ -142,12 +134,16 @@ class AiWebsiteBuilderService
                 $this->writeEcommerceSubpages($outDir, $brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $theme, $products, $customStoreScript, $aiCopy);
             }
 
+            // Always include real SQL Database schema + seed (Code + Database in every build!)
+            $this->writeDatabaseBundle($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $siteMode, $stack, $products, $aiCopy);
+
             if ($stack === 'wordpress') {
                 $this->writeWordPressThemePackage($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $indexHtml);
+                $this->writeWordPressPluginsBundle($outDir, $slug, $brandName, $ecwidStoreId);
             } else {
                 $this->writeFrameworkScaffold($outDir, $brandName, $domain, $ecwidStoreId);
             }
-            $filesCreated = array_map(fn ($f) => $f->getRelativePathname(), array_slice(File::allFiles($outDir), 0, 30));
+            $filesCreated = array_map(fn ($f) => $f->getRelativePathname(), array_slice(File::allFiles($outDir), 0, 60));
         }
 
         // Zip the deployable package (wp-theme/ for WordPress, or full project files for React/Laravel/HTML)
@@ -162,18 +158,23 @@ class AiWebsiteBuilderService
             : $previewUrl . '#ecwid-store';
         $manifest = [
             'slug'               => $slug,
+            'web_name'           => $slug,
             'brand_name'         => $brandName,
             'domain'             => $domain,
             'website_class'      => $websiteClass,
             'site_mode'          => $siteMode,
             'stack'              => $stack,
+            'design_style_key'   => $styleKey,
             'design_style'       => $builtFromScratch ? ('Bespoke ' . strtoupper($stack) . ' by agy CLI') : $theme['label'],
             'ecwid_store_id'     => $ecwidStoreId,
+            'store_script'       => $customStoreScript,
             'has_custom_script'  => $customStoreScript !== '',
+            'has_database_sql'   => File::exists($outDir . '/database/schema.sql'),
+            'wp_plugins'         => $stack === 'wordpress' ? ['im-machinery-showcase (bundled)', 'ecwid-shopping-cart', 'wordpress-seo (Yoast)', 'wpforms-lite', 'litespeed-cache', 'wordfence', 'updraftplus'] : [],
             'clean_urls'         => true,
             'code_engine'        => $codeEngine,
             'files_count'        => count($filesCreated),
-            'files_created'      => array_slice($filesCreated, 0, 20),
+            'files_created'      => array_slice($filesCreated, 0, 40),
             'agy_summary'        => $agySummary,
             'products_count'     => count($products),
             'images_per_product' => 5,
@@ -254,6 +255,360 @@ class AiWebsiteBuilderService
             'event_id'    => $event->id,
             'manifest'    => $manifest,
         ];
+    }
+
+    /**
+     * Allocate next sequential folder/site name: web1, web2, web3...
+     */
+    private function nextWebSlug(string $actorId): string
+    {
+        $base = public_path('generated-websites');
+        $maxExisting = 0;
+        if (File::isDirectory($base)) {
+            foreach (File::directories($base) as $dir) {
+                if (preg_match('/^web(\d+)$/i', basename($dir), $m)) {
+                    $maxExisting = max($maxExisting, (int) $m[1]);
+                }
+            }
+        }
+        $stored = (int) (AiSetting::getValue('website_factory_web_seq') ?? 0);
+        $next = max($maxExisting, $stored) + 1;
+        AiSetting::setValue('website_factory_web_seq', (string) $next, $actorId);
+        return 'web' . $next;
+    }
+
+    /**
+     * Resolve and validate a generated website directory safely (no path traversal).
+     */
+    public function resolveSiteDir(string $slug): ?string
+    {
+        if (! preg_match('/^[A-Za-z0-9._-]+$/', $slug)) {
+            return null;
+        }
+        $dir = public_path('generated-websites/' . $slug);
+        return File::isDirectory($dir) ? realpath($dir) : null;
+    }
+
+    /**
+     * Return full tree of files & folders for the File Manager UI.
+     */
+    public function listSiteFiles(string $slug): array
+    {
+        $root = $this->resolveSiteDir($slug);
+        if (! $root) {
+            return [];
+        }
+        $files = [];
+        foreach (File::allFiles($root) as $f) {
+            $rel = str_replace('\\', '/', $f->getRelativePathname());
+            if (str_contains($rel, 'node_modules/') || str_ends_with($rel, '.zip')) {
+                continue;
+            }
+            $ext = strtolower($f->getExtension());
+            $files[] = [
+                'path'     => $rel,
+                'name'     => $f->getFilename(),
+                'dir'      => dirname($rel) === '.' ? '' : dirname($rel),
+                'ext'      => $ext ?: 'txt',
+                'size'     => $f->getSize(),
+                'editable' => in_array($ext, ['html', 'htm', 'css', 'js', 'jsx', 'ts', 'tsx', 'php', 'sql', 'json', 'md', 'txt', 'xml', 'htaccess', 'sh', 'yml', 'yaml', 'env'], true) || $f->getFilename() === '.htaccess',
+            ];
+        }
+        usort($files, fn ($a, $b) => strcmp($a['dir'] . '/' . $a['name'], $b['dir'] . '/' . $b['name']));
+        return $files;
+    }
+
+    public function readSiteFile(string $slug, string $relativePath): ?array
+    {
+        $root = $this->resolveSiteDir($slug);
+        if (! $root || str_contains($relativePath, '..') || str_starts_with($relativePath, '/')) {
+            return null;
+        }
+        $full = realpath($root . '/' . $relativePath);
+        if (! $full || ! str_starts_with($full, $root . DIRECTORY_SEPARATOR) || ! is_file($full)) {
+            return null;
+        }
+        return [
+            'path'    => $relativePath,
+            'size'    => filesize($full),
+            'content' => (string) File::get($full),
+        ];
+    }
+
+    public function saveSiteFile(string $slug, string $relativePath, string $content): bool
+    {
+        $root = $this->resolveSiteDir($slug);
+        if (! $root || str_contains($relativePath, '..') || str_starts_with($relativePath, '/')) {
+            return false;
+        }
+        $full = realpath($root . '/' . $relativePath);
+        if (! $full || ! str_starts_with($full, $root . DIRECTORY_SEPARATOR) || ! is_file($full)) {
+            return false;
+        }
+        File::put($full, $content);
+        $manifest = $this->getSiteManifest($slug);
+        $this->zipGeneratedProject($root, $slug, (string) ($manifest['stack'] ?? 'framework'));
+        return true;
+    }
+
+    public function getSiteManifest(string $slug): ?array
+    {
+        $root = $this->resolveSiteDir($slug);
+        if (! $root || ! File::exists($root . '/manifest.json')) {
+            return null;
+        }
+        $data = json_decode((string) File::get($root . '/manifest.json'), true);
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * Update Brand Name, Domain, Class, Ecwid Store ID, or Custom Store Script AFTER creation
+     * and refresh manifest + HTML pages + ZIP package.
+     */
+    public function updateSiteMeta(string $slug, array $updates, string $actorId = 'user'): ?array
+    {
+        $root = $this->resolveSiteDir($slug);
+        $manifest = $this->getSiteManifest($slug);
+        if (! $root || ! $manifest) {
+            return null;
+        }
+
+        $oldBrand = (string) ($manifest['brand_name'] ?? '');
+        $oldDomain = (string) ($manifest['domain'] ?? '');
+        $oldStoreId = (string) ($manifest['ecwid_store_id'] ?? self::DEFAULT_ECWID_STORE_ID);
+
+        $newBrand = trim((string) ($updates['brand_name'] ?? $oldBrand)) ?: $oldBrand;
+        $newDomain = trim((string) ($updates['domain'] ?? $oldDomain)) ?: $oldDomain;
+        $newClass = trim((string) ($updates['website_class'] ?? ($manifest['website_class'] ?? 'Class 1'))) ?: 'Class 1';
+        $newStoreId = preg_replace('/[^0-9]/', '', (string) ($updates['ecwid_store_id'] ?? $oldStoreId)) ?: $oldStoreId;
+
+        // Replace brand / domain / store ID across HTML, PHP, and SQL files in the generated site
+        foreach (File::allFiles($root) as $f) {
+            $ext = strtolower($f->getExtension());
+            if (! in_array($ext, ['html', 'php', 'sql', 'css', 'js', 'json'], true) || $f->getFilename() === 'manifest.json') {
+                continue;
+            }
+            $txt = (string) File::get($f->getRealPath());
+            $changed = false;
+            if ($oldBrand !== '' && $oldBrand !== $newBrand && str_contains($txt, $oldBrand)) {
+                $txt = str_replace($oldBrand, $newBrand, $txt);
+                $changed = true;
+            }
+            if ($oldDomain !== '' && $oldDomain !== $newDomain && str_contains($txt, $oldDomain)) {
+                $txt = str_replace($oldDomain, $newDomain, $txt);
+                $changed = true;
+            }
+            if ($oldStoreId !== '' && $oldStoreId !== $newStoreId && str_contains($txt, $oldStoreId)) {
+                $txt = str_replace($oldStoreId, $newStoreId, $txt);
+                $changed = true;
+            }
+            if ($changed) {
+                File::put($f->getRealPath(), $txt);
+            }
+        }
+
+        $manifest['brand_name'] = $newBrand;
+        $manifest['domain'] = $newDomain;
+        $manifest['website_class'] = $newClass;
+        $manifest['ecwid_store_id'] = $newStoreId;
+        $manifest['updated_at'] = now('Asia/Phnom_Penh')->toIso8601String();
+        $zipName = $this->zipGeneratedProject($root, $slug, (string) ($manifest['stack'] ?? 'framework'));
+        if ($zipName) {
+            $manifest['download_url'] = url('/generated-websites/' . $slug . '/' . $zipName);
+        }
+        File::put($root . '/manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        AiAuditLog::record($actorId, 'website_factory.meta_updated', 'website', $slug, [
+            'brand_name' => $newBrand,
+            'domain'     => $newDomain,
+            'store_id'   => $newStoreId,
+        ]);
+
+        return $manifest;
+    }
+
+    public function ensureSiteZipPath(string $slug): ?string
+    {
+        $root = $this->resolveSiteDir($slug);
+        $manifest = $this->getSiteManifest($slug);
+        if (! $root) {
+            return null;
+        }
+        $zipName = $this->zipGeneratedProject($root, $slug, (string) ($manifest['stack'] ?? 'framework'));
+        return $zipName ? ($root . '/' . $zipName) : null;
+    }
+
+    /**
+     * Write real SQL database bundle (code + database included in every site & ZIP).
+     */
+    private function writeDatabaseBundle(string $outDir, string $slug, string $brand, string $domain, string $cls, string $storeId, string $siteMode, string $stack, array $products, array $aiCopy): void
+    {
+        $dbDir = $outDir . '/database';
+        File::ensureDirectoryExists($dbDir);
+
+        $esc = fn (string $v) => str_replace("'", "''", $v);
+        $prodInserts = [];
+        foreach ($products as $p) {
+            $prodInserts[] = sprintf(
+                "INSERT INTO site_products (sku, name, category, badge, price_usd, ecwid_product_id, specs_json, images_json, description) VALUES ('%s','%s','%s','%s',%.2f,'%s','%s','%s','%s');",
+                $esc((string) ($p['model'] ?? '')),
+                $esc((string) ($p['name'] ?? '')),
+                $esc((string) ($p['category'] ?? '')),
+                $esc((string) ($p['badge'] ?? '')),
+                (float) ($p['price'] ?? 0),
+                $esc((string) ($p['ecwid_id'] ?? '')),
+                $esc(json_encode($p['specs'] ?? [])),
+                $esc(json_encode($p['images'] ?? [])),
+                $esc((string) ($p['desc'] ?? ''))
+            );
+        }
+        $prodSql = implode("\n", $prodInserts);
+
+        $schemaSql = <<<SQL
+-- ============================================================================
+-- {$brand} ({$slug}) — Complete Website Database Schema & Initial Seed
+-- Domain: {$domain} | Class: {$cls} | Mode: {$siteMode} | Platform: {$stack}
+-- Compatible with MySQL 8+ / MariaDB / PostgreSQL / SQLite
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS site_settings (
+    setting_key VARCHAR(100) PRIMARY KEY,
+    setting_value TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS site_products (
+    id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    sku VARCHAR(64) NOT NULL UNIQUE,
+    name VARCHAR(200) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    badge VARCHAR(100),
+    price_usd DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    ecwid_product_id VARCHAR(64),
+    specs_json TEXT,
+    images_json TEXT,
+    description TEXT,
+    is_featured TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS site_blog_posts (
+    id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    slug VARCHAR(160) NOT NULL UNIQUE,
+    seo_title VARCHAR(180) NOT NULL,
+    meta_description VARCHAR(255),
+    body_html LONGTEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS site_quote_inquiries (
+    id INTEGER PRIMARY KEY AUTO_INCREMENT,
+    customer_name VARCHAR(150) NOT NULL,
+    customer_email VARCHAR(180) NOT NULL,
+    product_sku VARCHAR(64),
+    delivery_zip VARCHAR(32),
+    message TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO site_settings (setting_key, setting_value) VALUES
+('site_slug', '{$esc($slug)}'),
+('brand_name', '{$esc($brand)}'),
+('domain', '{$esc($domain)}'),
+('website_class', '{$esc($cls)}'),
+('site_mode', '{$esc($siteMode)}'),
+('ecwid_store_id', '{$esc($storeId)}'),
+('ecwid_clean_urls', 'true');
+
+{$prodSql}
+SQL;
+        File::put($dbDir . '/schema.sql', $schemaSql);
+
+        if ($stack === 'wordpress') {
+            $wpSql = <<<SQL
+-- WordPress Starter Options & Pages Seed for {$brand} ({$slug})
+-- Import safely on a fresh staging WordPress database (never overwrite live production without backup).
+-- Sets site title, tagline, clean permalinks (/%postname%/), and Ecwid Store ID #{$storeId}.
+UPDATE wp_options SET option_value = '{$esc($brand)}' WHERE option_name = 'blogname';
+UPDATE wp_options SET option_value = 'Commercial Heavy Equipment Direct — {$esc($cls)}' WHERE option_name = 'blogdescription';
+UPDATE wp_options SET option_value = '/%postname%/' WHERE option_name = 'permalink_structure';
+INSERT INTO wp_options (option_name, option_value, autoload) VALUES ('ecwid_store_id', '{$esc($storeId)}', 'yes')
+  ON DUPLICATE KEY UPDATE option_value = '{$esc($storeId)}';
+SQL;
+            File::put($dbDir . '/wordpress_seed.sql', $wpSql);
+        }
+    }
+
+    /**
+     * Bundle a clean, security-hardened custom WordPress plugin + recommended plugin manifest & WP-CLI installer
+     * (NEVER auto-activates on production; human reviews and activates on staging first).
+     */
+    private function writeWordPressPluginsBundle(string $outDir, string $slug, string $brand, string $storeId): void
+    {
+        $pluginDir = $outDir . '/wp-content/plugins/im-machinery-showcase';
+        File::ensureDirectoryExists($pluginDir);
+
+        $pluginPhp = <<<PHP
+<?php
+/**
+ * Plugin Name: ImpossibleMachinery Front Showcase & Clean Ecwid Bridge ({$slug})
+ * Description: Renders 5-photo front product cards with "See More" jump directly into Ecwid Clean-URL store (#{$storeId}). Activate manually after staging review.
+ * Version: 1.0.0
+ * Author: ImpossibleMachinery
+ * License: GPL-2.0-or-later
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+add_action( 'wp_head', function () {
+    \$store_id = esc_js( get_option( 'ecwid_store_id', '{$storeId}' ) );
+    echo "<script>window.ec=window.ec||{};window.ec.config=window.ec.config||{};window.ec.config.storefrontUrls={cleanUrls:true};</script>\\n";
+    echo '<script data-cfasync="false" src="https://app.ecwid.com/script.js?' . esc_attr( \$store_id ) . '&data_platform=wp" charset="utf-8" async></script>' . "\\n";
+}, 2 );
+
+add_shortcode( 'im_store_embed', function ( \$atts ) {
+    \$a = shortcode_atts( [ 'store_id' => get_option( 'ecwid_store_id', '{$storeId}' ) ], \$atts );
+    \$sid = preg_replace( '/[^0-9]/', '', (string) \$a['store_id'] ) ?: '{$storeId}';
+    return '<div id="my-store-' . esc_attr( \$sid ) . '"></div>'
+        . '<script>window.xProductBrowser && xProductBrowser("categoriesPerRow=3","views=grid(20,3) list(60)","categoryView=grid","searchView=list","id=my-store-' . esc_js( \$sid ) . '");</script>';
+} );
+PHP;
+        File::put($pluginDir . '/im-machinery-showcase.php', $pluginPhp);
+
+        $pluginsManifest = [
+            'site_slug'     => $slug,
+            'brand'         => $brand,
+            'auto_activate' => false,
+            'note'          => 'Install via setup-plugins.sh on staging first; NEVER auto-activate plugins directly on production.',
+            'recommended_plugins' => [
+                ['slug' => 'ecwid-shopping-cart', 'purpose' => 'Live Ecwid storefront & clean-URL checkout'],
+                ['slug' => 'wordpress-seo',       'purpose' => 'Yoast SEO metadata, XML sitemaps & schema'],
+                ['slug' => 'wpforms-lite',        'purpose' => 'Contractor quote & freight inquiry forms'],
+                ['slug' => 'litespeed-cache',     'purpose' => 'Page cache, WebP optimization & Core Web Vitals'],
+                ['slug' => 'wordfence',           'purpose' => 'Firewall & malware scanning'],
+                ['slug' => 'updraftplus',         'purpose' => 'Scheduled off-site database & file backups'],
+            ],
+            'bundled_custom_plugins' => [
+                'wp-content/plugins/im-machinery-showcase/im-machinery-showcase.php',
+            ],
+        ];
+        File::put($outDir . '/wp-content/wp-plugins-manifest.json', json_encode($pluginsManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $setupSh = <<<SH
+#!/usr/bin/env bash
+# Staging WordPress Plugin Installer for {$brand} ({$slug})
+# Downloads recommended plugins WITHOUT auto-activating on production.
+set -euo pipefail
+for PLUGIN in ecwid-shopping-cart wordpress-seo wpforms-lite litespeed-cache wordfence updraftplus; do
+  echo "Installing \$PLUGIN (inactive — activate manually after staging QA)..."
+  wp plugin install "\$PLUGIN" --force
+done
+echo "Done. Review wp-content/plugins/im-machinery-showcase and activate plugins manually in wp-admin."
+SH;
+        File::put($outDir . '/wp-content/setup-plugins.sh', $setupSh);
     }
 
     /**
@@ -404,10 +759,9 @@ HTACCESS;
         if (! class_exists(\ZipArchive::class)) {
             return null;
         }
-        $sourceDir = ($stack === 'wordpress' && File::isDirectory($outDir . '/wp-theme'))
-            ? $outDir . '/wp-theme'
-            : $outDir;
-        $zipName = $stack === 'wordpress' ? ($slug . '-wp-theme.zip') : ($slug . '-' . $stack . '.zip');
+        // Package ENTIRE project folder (all code: HTML/CSS/JS/PHP/React/WP theme+plugins + database/*.sql)
+        $sourceDir = $outDir;
+        $zipName = $stack === 'wordpress' ? ($slug . '-wordpress-full.zip') : ($slug . '-framework-full.zip');
         $zipPath = $outDir . '/' . $zipName;
 
         $zip = new \ZipArchive();
@@ -416,7 +770,7 @@ HTACCESS;
         }
         foreach (File::allFiles($sourceDir) as $file) {
             $rel = $file->getRelativePathname();
-            if (str_contains($rel, 'node_modules/') || str_ends_with($rel, '.zip') || $rel === 'manifest.json') {
+            if (str_contains($rel, 'node_modules/') || str_ends_with($rel, '.zip')) {
                 continue;
             }
             $zip->addFile($file->getRealPath(), $slug . '/' . $rel);

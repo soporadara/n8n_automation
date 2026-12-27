@@ -123,65 +123,57 @@
             </div>
         </form>
 
-        <!-- Auto-Build Website (Fast Gemini AI API <30s · Landing Page or Full-Menu E-Commerce + Front Products -> Store Script) -->
+        <!-- Auto-Build Website (Sequential web1, web2... · Framework or WordPress + Plugins · Code + SQL Database) -->
         <form x-show="launchTab === 'website_build'" x-cloak method="POST" action="{{ route('n8n.digital.launch') }}"
-              x-data="{ siteMode: 'ecommerce', buildEngine: 'gemini_fast', showScript: false, submitting: false }"
+              x-data="{ siteMode: 'ecommerce', stack: 'framework', buildEngine: 'gemini_fast', showScript: false, submitting: false }"
               @submit="submitting = true"
               class="space-y-4">
             @csrf
             <input type="hidden" name="action_type" value="website_build">
             <input type="hidden" name="site_mode" :value="siteMode">
+            <input type="hidden" name="stack" :value="stack">
             <input type="hidden" name="build_engine" :value="buildEngine">
 
-            <!-- Site Type & Engine Selector Cards -->
+            <!-- 1. Choose Platform (ONLY Framework vs WordPress + Plugins) + Site Mode -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="stack = 'framework'"
+                            :style="stack === 'framework' ? 'border:2px solid #059669;background:#ecfdf5;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">⚡ Framework Website</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Fast animated UI · HTML/CSS/JS + React + SQL DB</div>
+                    </button>
+                    <button type="button" @click="stack = 'wordpress'"
+                            :style="stack === 'wordpress' ? 'border:2px solid #2563eb;background:#eff6ff;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">🟦 WordPress + Plugins</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">WP Theme + Custom Plugin + SEO/Cache/Ecwid Pack + SQL</div>
+                    </button>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" @click="siteMode = 'ecommerce'"
                             :style="siteMode === 'ecommerce' ? 'border:2px solid #ea4b71;background:#fff1f2;' : 'border:1px solid #e2e8f0;background:#fff;'"
                             class="rounded-xl p-3 text-left transition cursor-pointer">
                         <div class="text-xs font-extrabold text-slate-900">🛒 Full-Menu E-Commerce</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Home, Shop, Guides, About, Contact + Front Products → "See More" Store</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Home, Shop, Guides, About, Contact + Front Products → Store</div>
                     </button>
                     <button type="button" @click="siteMode = 'landing'"
                             :style="siteMode === 'landing' ? 'border:2px solid #ea4b71;background:#fff1f2;' : 'border:1px solid #e2e8f0;background:#fff;'"
                             class="rounded-xl p-3 text-left transition cursor-pointer">
                         <div class="text-xs font-extrabold text-slate-900">🎯 1-Page Landing Site</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Fast conversion page + Front Products → Inline Store Script</div>
-                    </button>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" @click="buildEngine = 'gemini_fast'"
-                            :style="buildEngine === 'gemini_fast' ? 'border:2px solid #059669;background:#ecfdf5;' : 'border:1px solid #e2e8f0;background:#fff;'"
-                            class="rounded-xl p-3 text-left transition cursor-pointer">
-                        <div class="text-xs font-extrabold text-slate-900">⚡ Fast Gemini AI API</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Builds complete site in ~10–30s (well under 10 min)</div>
-                    </button>
-                    <button type="button" @click="buildEngine = 'agy_cli'"
-                            :style="buildEngine === 'agy_cli' ? 'border:2px solid #2563eb;background:#eff6ff;' : 'border:1px solid #e2e8f0;background:#fff;'"
-                            class="rounded-xl p-3 text-left transition cursor-pointer">
-                        <div class="text-xs font-extrabold text-slate-900">🤖 Antigravity agy CLI</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">From-scratch bespoke coding (~2–5 min in Live Monitor)</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Fast conversion page + Front Products → Store Script</div>
                     </button>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <div class="md:col-span-3">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Brand Name</label>
-                    <input type="text" name="brand_name" required placeholder="ImpossibleMachinery" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Brand Name <span class="text-slate-400 font-normal">(optional, auto webN)</span></label>
+                    <input type="text" name="brand_name" placeholder="Leave blank → auto web1, web2..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
                 </div>
                 <div class="md:col-span-3">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Domain</label>
-                    <input type="text" name="domain" required placeholder="impossiblemachinery.com" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
-                </div>
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Platform</label>
-                    <select name="stack" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
-                        <option value="html">Multi-Page HTML/CSS/JS</option>
-                        <option value="wordpress">WordPress Theme (.zip)</option>
-                        <option value="react">React + Vite App</option>
-                        <option value="laravel">Laravel Blade Project</option>
-                    </select>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Domain <span class="text-slate-400 font-normal">(editable after build)</span></label>
+                    <input type="text" name="domain" placeholder="Optional — add/edit anytime after" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Class</label>
@@ -192,8 +184,15 @@
                     </select>
                 </div>
                 <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">AI Speed</label>
+                    <select x-model="buildEngine" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
+                        <option value="gemini_fast">⚡ Fast Gemini (~15s)</option>
+                        <option value="agy_cli">🤖 agy CLI (~2-5m)</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
                     <button type="submit" :disabled="submitting" class="n8n-btn-primary w-full justify-center py-2.5">
-                        <span x-show="!submitting">⚡ Build Site</span>
+                        <span x-show="!submitting">⚡ Create Site</span>
                         <span x-show="submitting" x-cloak>Building...</span>
                     </button>
                 </div>
@@ -233,7 +232,7 @@
 
             <div x-show="submitting" x-cloak class="px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-bold im-card-enter" style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;">
                 <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                <span>Building your website with AI copy, front-page 5-photo products, "See More" store integration &amp; ZIP package...</span>
+                <span>Creating next webN site with full Code + SQL Database, File Manager &amp; ZIP package...</span>
             </div>
         </form>
 
@@ -353,16 +352,18 @@
                 <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline">
                     @csrf
                     <input type="hidden" name="action_type" value="website_build">
+                    <input type="hidden" name="stack" value="framework">
                     <input type="hidden" name="site_mode" value="ecommerce">
                     <input type="hidden" name="build_engine" value="gemini_fast">
-                    <button type="submit" class="n8n-btn-primary text-xs">⚡ Build E-Commerce (&lt;30s)</button>
+                    <button type="submit" class="n8n-btn-primary text-xs">⚡ New Framework Site</button>
                 </form>
                 <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline">
                     @csrf
                     <input type="hidden" name="action_type" value="website_build">
-                    <input type="hidden" name="site_mode" value="landing">
+                    <input type="hidden" name="stack" value="wordpress">
+                    <input type="hidden" name="site_mode" value="ecommerce">
                     <input type="hidden" name="build_engine" value="gemini_fast">
-                    <button type="submit" class="n8n-btn-secondary text-xs">🎯 Build Landing Page</button>
+                    <button type="submit" class="n8n-btn-secondary text-xs">🟦 New WordPress + Plugins</button>
                 </form>
             </div>
         </div>
@@ -370,36 +371,56 @@
         @if(!empty($generatedWebsites))
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach($generatedWebsites as $site)
-                    <div class="n8n-card p-5 flex flex-col justify-between gap-4 im-card-enter">
+                    @php $sSlug = $site['slug'] ?? ''; @endphp
+                    <div x-data="{ editing: false }" class="n8n-card p-5 flex flex-col justify-between gap-4 im-card-enter">
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span style="background:#f1f5f9;color:#334155;" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">{{ $site['website_class'] ?? 'Class 1' }}</span>
-                                    <span style="background:{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? '#fef3c7' : '#ecfdf5' }};color:{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? '#b45309' : '#047857' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? 'Landing' : 'Full E-Com' }}</span>
-                                    <span style="background:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#eff6ff' : '#f5f3ff' }};color:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#1d4ed8' : '#6d28d9' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ strtoupper($site['stack'] ?? 'html') }}</span>
+                                    <span style="background:#0f172a;color:#fff;" class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase">{{ $site['web_name'] ?? $sSlug }}</span>
+                                    <span style="background:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#eff6ff' : '#ecfdf5' }};color:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#1d4ed8' : '#047857' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ ($site['stack'] ?? 'framework') === 'wordpress' ? 'WordPress + Plugins' : 'Framework' }}</span>
+                                    <span style="background:#f5f3ff;color:#6d28d9;" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? 'Landing' : 'Full E-Com' }}</span>
                                 </div>
-                                <span class="text-[11px] font-semibold text-emerald-600">{{ isset($site['build_seconds']) ? '⚡ ' . $site['build_seconds'] . 's' : ('Ecwid #' . ($site['ecwid_store_id'] ?? '80100025')) }}</span>
+                                <span class="text-[11px] font-semibold text-emerald-600">{{ isset($site['build_seconds']) ? '⚡ ' . $site['build_seconds'] . 's' : 'Code+DB' }}</span>
                             </div>
-                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{{ $site['brand_name'] ?? $site['slug'] }}</h3>
-                            <div class="text-xs font-mono text-slate-500 mt-0.5">{{ $site['domain'] ?? '' }}</div>
+                            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{{ $site['brand_name'] ?? $sSlug }}</h3>
+                            <div class="flex items-center justify-between gap-2 mt-0.5">
+                                <div class="text-xs font-mono text-slate-500 truncate">{{ $site['domain'] ?? '' }}</div>
+                                <button type="button" @click="editing = !editing" class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer bg-transparent border-0">✏️ Edit Domain</button>
+                            </div>
                             <div class="text-[11px] text-slate-400 mt-2">
-                                {{ $site['products_count'] ?? 4 }} Front Products · {{ $site['images_per_product'] ?? 5 }} Photos each · {{ isset($site['built_at']) ? \Carbon\Carbon::parse($site['built_at'])->diffForHumans() : 'just now' }}
+                                {{ $site['website_class'] ?? 'Class 1' }} · {{ $site['products_count'] ?? 4 }} Front Products · {{ !empty($site['has_database_sql']) ? 'Code + SQL DB · ' : '' }}{{ isset($site['built_at']) ? \Carbon\Carbon::parse($site['built_at'])->diffForHumans() : 'just now' }}
                             </div>
+
+                            <!-- Inline Edit Domain & Brand Form -->
+                            <form x-show="editing" x-cloak method="POST" action="{{ route('n8n.websites.meta.update', $sSlug) }}" class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                                @csrf
+                                <input type="text" name="brand_name" required value="{{ $site['brand_name'] ?? '' }}" placeholder="Brand Name" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                                <input type="text" name="domain" required value="{{ $site['domain'] ?? '' }}" placeholder="your-live-domain.com" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                                <div class="flex items-center gap-2">
+                                    <input type="text" name="ecwid_store_id" value="{{ $site['ecwid_store_id'] ?? '80100025' }}" placeholder="Ecwid Store ID" class="w-28 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                                    <button type="submit" style="background:#059669;color:#fff;border:0;" class="flex-1 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Save Domain</button>
+                                </div>
+                            </form>
                         </div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <a href="{{ url('/generated-websites/' . ($site['slug'] ?? '') . '/' . ltrim((string) ($site['entry_file'] ?? 'index.html'), '/')) }}" target="_blank" rel="noopener"
-                               class="n8n-btn-secondary flex-1 justify-center text-xs" style="text-decoration:none;">
-                                Live Preview ↗
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <a href="{{ route('n8n.websites.manager', $sSlug) }}"
+                               style="background:#0f172a;color:#fff;text-decoration:none;"
+                               class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold">
+                                📁 File Manager
                             </a>
-                            @if(($site['site_mode'] ?? '') === 'ecommerce' && !empty($site['shop_url']))
-                                <a href="{{ $site['shop_url'] }}" target="_blank" rel="noopener"
-                                   class="n8n-btn-secondary text-xs" style="text-decoration:none;color:#2563eb;">
-                                    Shop ↗
-                                </a>
-                            @endif
-                            @if(!empty($site['download_url']))
-                                <a href="{{ $site['download_url'] }}" class="n8n-btn-primary text-xs" style="text-decoration:none;">⬇ .zip</a>
-                            @endif
+                            <a href="{{ route('n8n.websites.download', $sSlug) }}"
+                               class="n8n-btn-primary justify-center text-xs" style="text-decoration:none;">
+                                ⬇ Code+DB .zip
+                            </a>
+                            <a href="{{ url('/generated-websites/' . $sSlug . '/' . ltrim((string) ($site['entry_file'] ?? 'index.html'), '/')) }}" target="_blank" rel="noopener"
+                               class="n8n-btn-secondary justify-center text-xs" style="text-decoration:none;">
+                                🌐 Preview ↗
+                            </a>
+                            <a href="{{ !empty($site['shop_url']) ? $site['shop_url'] : url('/generated-websites/' . $sSlug . '/index.html#ecwid-store') }}" target="_blank" rel="noopener"
+                               class="n8n-btn-secondary justify-center text-xs" style="text-decoration:none;color:#2563eb;">
+                                🛒 Store ↗
+                            </a>
                         </div>
                     </div>
                 @endforeach
