@@ -190,6 +190,13 @@
                 </form>
                 <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
                     @csrf
+                    <input type="hidden" name="action" value="build-website">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-[11.5px] font-extrabold bg-indigo-500 hover:bg-indigo-400 text-white transition cursor-pointer">
+                        🌐 Build Next Website (BG)
+                    </button>
+                </form>
+                <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
+                    @csrf
                     <input type="hidden" name="action" value="write-blog">
                     <button type="submit" class="px-3 py-1.5 rounded-lg text-[11.5px] font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer">
                         ✍ Write Next Pro Blog (BG)
