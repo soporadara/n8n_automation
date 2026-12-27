@@ -2,6 +2,7 @@
     $isAutoOn = \App\Models\Ai\AiSetting::isAutomationEnabled();
     $pageMeta = match (true) {
         request()->routeIs('n8n.digital')   => ['title' => 'Digital AI Hub', 'sub' => 'Auto-Build Websites, Website QC, SEO Blogs, Social Media & Product Content · Team A ↔ Team B Cross-Review'],
+        request()->routeIs('n8n.monitor')   => ['title' => 'Live Workflow Canvas & Monitor', 'sub' => 'Real-time step-by-step visual pipeline progress across Websites, SEO Blogs, Social Media & QC'],
         request()->routeIs('n8n.reviews')   => ['title' => 'AI Drafts & Reviews', 'sub' => 'Human-in-the-loop approval queue · Maker ≠ Checker enforced'],
         request()->routeIs('n8n.workflows') => ['title' => 'n8n Studio & Workflows', 'sub' => 'Live visual workflow canvas for Website, QC, Blog, SMM & Product Content automations'],
         request()->routeIs('n8n.access')    => ['title' => 'Access & Roles', 'sub' => 'Control-plane RBAC with optional expiry & Production A/B cross-QC mapping'],
@@ -124,6 +125,21 @@
     .im-flow-dash {
         stroke-dasharray: 7 7;
         animation: im-flow-dash 1.1s linear infinite;
+    }
+    @keyframes im-node-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45), 0 12px 28px -8px rgba(245, 158, 11, 0.35); }
+        50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 14px 34px -6px rgba(245, 158, 11, 0.55); }
+    }
+    .im-node-active {
+        animation: im-node-pulse 1.6s ease-in-out infinite;
+    }
+    .im-canvas-grid {
+        background-color: #090e1c;
+        background-image:
+            radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+            radial-gradient(circle at 18% 20%, rgba(234, 75, 113, 0.14), transparent 42%),
+            radial-gradient(circle at 82% 75%, rgba(56, 189, 248, 0.12), transparent 45%);
+        background-size: 22px 22px, 100% 100%, 100% 100%;
     }
 </style>
 

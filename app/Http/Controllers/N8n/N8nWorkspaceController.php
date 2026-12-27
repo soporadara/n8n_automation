@@ -535,6 +535,25 @@ class N8nWorkspaceController extends Controller
                     $siteMode = $draft->payload['site_mode'] ?? 'ecommerce';
                 }
 
+                $wfLower = strtolower((string) $e->workflow);
+                $category = match (true) {
+                    str_contains($wfLower, 'website-qc') || str_contains($wfLower, 'qc') => 'qc',
+                    str_contains($wfLower, 'website') || str_contains($wfLower, 'builder') => 'website',
+                    str_contains($wfLower, 'blog') => 'blog',
+                    str_contains($wfLower, 'smm') || str_contains($wfLower, 'social') => 'smm',
+                    str_contains($wfLower, 'creative') => 'creative',
+                    default => 'product',
+                };
+
+                $totalSteps = in_array($category, ['website', 'blog', 'smm'], true) ? 6 : ($category === 'qc' ? 5 : 4);
+                if ($done) {
+                    $activeStep = $totalSteps + 1; // all steps done
+                } elseif ($failed) {
+                    $activeStep = max(2, $totalSteps - 1);
+                } else {
+                    $activeStep = min($totalSteps, max(1, (int) ceil(($progress / 100) * $totalSteps)));
+                }
+
                 $stepIndex = $done ? 4 : ($failed ? 3 : ($progress >= 75 ? 3 : ($progress >= 35 ? 2 : 1)));
 
                 $squadKey = match (true) {
@@ -561,6 +580,9 @@ class N8nWorkspaceController extends Controller
                     'progress'      => $progress,
                     'stage'         => $stage,
                     'model'         => $e->model ?: 'gemini-2.5-flash',
+                    'category'      => $category,
+                    'total_steps'   => $totalSteps,
+                    'active_step'   => $activeStep,
                     'step_index'    => $stepIndex,
                     'age_seconds'   => $ageSeconds,
                     'qc_passed'     => $e->qc_passed,
