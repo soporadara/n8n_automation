@@ -53,21 +53,27 @@ class AgyCliService
     {
         $binary = $this->resolveBinary();
         $mode = (string) (AiSetting::getValue('agy_code_engine') ?: 'always_agy');
+        $fullAccess = AiSetting::getValue('agy_full_access', 'true') !== 'false';
+        $effort = (string) (AiSetting::getValue('agy_effort') ?: 'medium');
+        if (! in_array($effort, ['low', 'medium', 'high'], true)) {
+            $effort = 'medium';
+        }
 
         return [
-            'installed' => $binary !== null,
-            'binary'    => $binary,
-            'mode'      => $mode,
-            'enabled'   => $binary !== null && $mode !== 'gemini_only',
+            'installed'   => $binary !== null,
+            'binary'      => $binary,
+            'mode'        => $mode,
+            'full_access' => $fullAccess,
+            'effort'      => $effort,
+            'enabled'     => $binary !== null && $mode !== 'gemini_only',
         ];
     }
 
     /**
-     * Build a 100% REAL, FROM-SCRATCH multi-file website project using Antigravity `agy` CLI
-     * in an EMPTY directory (React+Vite, WordPress Theme, Laravel Blade, or Multi-Page HTML).
-     * Never starts from a recycled PHP template — every website has its own unique layout, files & code.
+     * Build a REAL, product-accurate, agency-grade website directly via Antigravity `agy` CLI
+     * using Full-Access Auto-Run (`--mode auto --dangerously-skip-permissions`) when enabled.
      */
-    public function buildRealProjectFromScratch(string $outDir, array $context, int $timeoutSeconds = 360): array
+    public function buildRealProjectFromScratch(string $outDir, array $context, int $timeoutSeconds = 240): array
     {
         $binary = $this->resolveBinary();
         if (! $binary) {
@@ -76,111 +82,161 @@ class AgyCliService
 
         File::ensureDirectoryExists($outDir);
 
-        $brand = (string) ($context['brand_name'] ?? 'TYPHON Heavy Equipment USA');
-        $domain = (string) ($context['domain'] ?? 'typhon-equipment.com');
+        $brand = (string) ($context['brand_name'] ?? 'ImpossibleMachinery Direct');
+        $domain = (string) ($context['domain'] ?? 'web.local');
         $cls = (string) ($context['website_class'] ?? 'Class 1');
-        $stack = (string) ($context['stack'] ?? 'react'); // react | wordpress | laravel | html
+        $stack = strtolower((string) ($context['stack'] ?? 'framework')); // framework | wordpress
+        if (! in_array($stack, ['framework', 'wordpress'], true)) {
+            $stack = 'framework';
+        }
+        $siteMode = strtolower((string) ($context['site_mode'] ?? 'ecommerce')); // landing | ecommerce
+        $niche = trim((string) ($context['niche'] ?? ''));
         $storeId = (string) ($context['ecwid_store_id'] ?? AiWebsiteBuilderService::DEFAULT_ECWID_STORE_ID);
-        $styleHint = (string) ($context['style_hint'] ?? 'invent a fresh, original industrial brand identity');
+        $customScript = trim((string) ($context['store_script'] ?? ''));
+        $styleHint = (string) ($context['style_hint'] ?? 'Swiss-industrial architectural showroom: crisp light/obsidian contrast, Space Grotesk + Inter + JetBrains Mono, subtle scroll reveals');
         $productUrl = trim((string) ($context['product_url'] ?? ''));
         $csvSpecNote = trim((string) ($context['csv_product_context'] ?? ''));
-        $singleProductRule = $productUrl !== ''
-            ? "SINGLE-PRODUCT FOCUS: Fetch/use ONLY the exact real product from {$productUrl} (exact SKU, price, specs, and real CloudFront/Ecwid product images). Do NOT mix in unrelated products or wrong images."
-            : ($csvSpecNote !== '' ? "CSV PRODUCT CATALOG DATA (STRICT SOURCE OF TRUTH — use ONLY these exact products, prices, specs, and image URLs):\n{$csvSpecNote}" : '');
 
-        $assetsList = [
-            '/generated-websites/_assets/typhon-logo.png',
-            '/generated-websites/_assets/typhon-hero-studio.jpg',
-            '/generated-websites/_assets/typhon-jobsite-showcase.jpg',
-            '/generated-websites/_assets/hero-v900-three-colors.png',
-            '/generated-websites/_assets/terror-iii-model.png',
-            '/generated-websites/_assets/excavator-crisp.png',
-            '/generated-websites/_assets/loader-yellow.png',
-            '/generated-websites/_assets/loader-red.png',
-            '/generated-websites/_assets/loader-blue.png',
-            '/generated-websites/_assets/loader-green.png',
-            '/generated-websites/_assets/v900-delivery-4colors.jpg',
-            '/generated-websites/_assets/why-choose-collage.jpg',
-            '/generated-websites/_assets/kuvuo-27-cab-and-controls.webp',
-            '/generated-websites/_assets/v900-compact-track-loader-hero.webp',
-            '/generated-websites/_assets/v900-kubota-d1105-engine.webp',
-            '/generated-websites/_assets/v900-hydraulic-system.webp',
-            '/generated-websites/_assets/v900-triangular-track-system.webp',
-            '/generated-websites/_assets/v900-lifting-capacity-poster.webp',
-            '/generated-websites/_assets/fork-yellow.jpg',
-            '/generated-websites/_assets/fork-red.jpg',
-            '/generated-websites/_assets/fork-blue.jpg',
-        ];
+        // Strictly match local assets to the requested machine category so we NEVER show wrong products!
+        $nicheLower = strtolower($niche . ' ' . $brand);
+        $isExcavator = str_contains($nicheLower, 'excavator') || str_contains($nicheLower, 'terror') || str_contains($nicheLower, 'digger');
+        $isForklift = str_contains($nicheLower, 'forklift');
+        $isLoader = str_contains($nicheLower, 'skid') || str_contains($nicheLower, 'stomp') || str_contains($nicheLower, 'loader');
 
-        $stackInstructions = match ($stack) {
-            'react' => implode("\n", [
-                "STACK: REAL React + Vite project.",
-                "- Create a complete, real modular React + Vite project in the current directory: `package.json`, `vite.config.js` (with `base: './'`), `src/main.jsx`, `src/App.jsx`, `src/data/fleet.js`, `src/components/Header.jsx`, `src/components/Hero.jsx`, `src/components/FleetGrid.jsx`, `src/components/SpecsTable.jsx`, `src/components/EcwidSection.jsx`, `src/components/Footer.jsx`, and `src/styles.css`.",
-                "- ALSO create a standalone browser-ready `index.html` in the root that loads the complete styled site immediately (or run `npm install && npm run build` so `dist/index.html` works, AND ensure root `index.html` renders the full website directly when opened at `/generated-websites/<slug>/index.html`).",
-            ]),
-            'wordpress' => implode("\n", [
-                "STACK: REAL WordPress Custom Theme (installable on Hostinger WordPress).",
-                "- Create a complete WordPress theme inside `wp-theme/` with real modular PHP templates: `wp-theme/style.css` (with valid WordPress Theme Name header for '{$brand}'), `wp-theme/functions.php` (enqueuing CSS/JS + Ecwid cleanUrls:true), `wp-theme/header.php`, `wp-theme/footer.php`, `wp-theme/front-page.php`, `wp-theme/page-equipment.php`, `wp-theme/single.php`, `wp-theme/index.php`, `wp-theme/assets/css/theme.css`, and `wp-theme/assets/js/theme.js`.",
-                "- ALSO render a matching standalone `index.html` in the current directory (sharing the exact same custom CSS & JS design) so the user can live-preview the WordPress theme immediately in the browser.",
-            ]),
-            'laravel' => implode("\n", [
-                "STACK: REAL Laravel Blade Frontend Package.",
-                "- Create real modular Laravel files inside `laravel-app/`: `routes/web.php`, `resources/views/layouts/app.blade.php`, `resources/views/home.blade.php`, `resources/views/partials/fleet.blade.php`, `resources/views/partials/ecwid.blade.php`, `public/css/site.css`, `public/js/site.js`.",
-                "- ALSO render a matching standalone `index.html` in the current directory (using `laravel-app/public/css/site.css` and `laravel-app/public/js/site.js`) so the user can live-preview it immediately in the browser.",
-            ]),
-            default => implode("\n", [
-                "STACK: REAL Multi-Page Static Website (HTML5 + Separate CSS + Separate JS).",
-                "- Create separate, real files: `index.html`, `fleet.html`, `attachments.html`, `guides.html`, `contact.html`, `css/style.css`, `js/app.js`, and `.htaccess`.",
-            ]),
-        };
+        if ($isExcavator) {
+            $assetsList = [
+                '/generated-websites/_assets/terror-xvii-storm-hero.jpg (PRIMARY HERO: matte storm-gray & crimson 1.8T mini excavator with hydraulic thumb & 16" bucket)',
+                '/generated-websites/_assets/terror-iii-model.png (Enclosed cabin TYPHON mini excavator digging in soil)',
+                '/generated-websites/_assets/v900-hydraulic-valve-inset.webp (Close-up hydraulic auxiliary valves)',
+                '/generated-websites/_assets/v900-kubota-d1105-engine.webp (Kubota 3-cylinder diesel engine detail)',
+            ];
+            $productFocusRule = "STRICT PRODUCT MATCH: This website is SPECIFICALLY about the mini excavator \"{$niche}\" (brand: {$brand}). NEVER put skid steer photos, loader photos, or unrelated machines in the hero or primary showcase. Use `/generated-websites/_assets/terror-xvii-storm-hero.jpg` as the hero image.";
+        } elseif ($isForklift) {
+            $assetsList = [
+                '/generated-websites/_assets/fork-yellow.jpg',
+                '/generated-websites/_assets/fork-red.jpg',
+                '/generated-websites/_assets/fork-blue.jpg',
+                '/generated-websites/_assets/v900-hydraulic-system.webp',
+            ];
+            $productFocusRule = "STRICT PRODUCT MATCH: This website is specifically for \"{$niche}\" forklifts. Use ONLY forklift photos above.";
+        } elseif ($isLoader) {
+            $assetsList = [
+                '/generated-websites/_assets/hero-v900-three-colors.png',
+                '/generated-websites/_assets/loader-yellow.png',
+                '/generated-websites/_assets/loader-red.png',
+                '/generated-websites/_assets/loader-blue.png',
+                '/generated-websites/_assets/loader-green.png',
+                '/generated-websites/_assets/v900-compact-track-loader-hero.webp',
+                '/generated-websites/_assets/v900-kubota-d1105-engine.webp',
+                '/generated-websites/_assets/v900-triangular-track-system.webp',
+            ];
+            $productFocusRule = "STRICT PRODUCT MATCH: Focus specifically on \"{$niche}\" skid steers / track loaders using the loader photos above.";
+        } else {
+            $assetsList = [
+                '/generated-websites/_assets/terror-xvii-storm-hero.jpg (Mini Excavator)',
+                '/generated-websites/_assets/terror-iii-model.png (Enclosed Cabin Mini Excavator)',
+                '/generated-websites/_assets/loader-yellow.png (Compact Track Loader)',
+                '/generated-websites/_assets/loader-red.png (Compact Track Loader Red)',
+                '/generated-websites/_assets/fork-yellow.jpg (Forklift)',
+                '/generated-websites/_assets/v900-kubota-d1105-engine.webp (Kubota Diesel Engine)',
+                '/generated-websites/_assets/v900-hydraulic-valve-inset.webp (Hydraulic System)',
+            ];
+            $productFocusRule = $niche !== ''
+                ? "PRODUCT FOCUS: Prioritize \"{$niche}\" prominently in the hero, headline, specs, and live store search."
+                : "MULTI-PRODUCT SHOWROOM: Showcase TYPHON / ImpossibleMachinery mini excavators, compact track loaders, and forklifts with accurate matching photos.";
+        }
+
+        if ($productUrl !== '') {
+            $productFocusRule .= "\nREFERENCE URL: {$productUrl} — match exact SKU, specs, and pricing.";
+        }
+        if ($csvSpecNote !== '') {
+            $productFocusRule .= "\nCATALOG SPECS:\n{$csvSpecNote}";
+        }
+
+        $storeDirective = $customScript !== ''
+            ? "EMBED THIS EXACT STORE SCRIPT inside `#ecwid-store`:\n{$customScript}"
+            : implode("\n", [
+                "EMBED LIVE ECWID STORE (`#{$storeId}`) WITH CLEAN URLS (ZERO `#!` HASHBANGS) + INTERACTIVE SEARCH-IN-SCRIPT:",
+                "- Configure: `window.ec = window.ec || {}; window.ec.config = window.ec.config || {}; window.ec.config.storefrontUrls = { cleanUrls: true };`",
+                "- Load: `<script data-cfasync=\"false\" src=\"https://app.ecwid.com/script.js?{$storeId}&data_platform=code\" charset=\"utf-8\" async></script>`",
+                "- Mount `<div id=\"my-store-{$storeId}\"></div>` + `xProductBrowser(\"categoriesPerRow=3\",\"views=grid(20,3) list(60) table(60)\",\"categoryView=grid\",\"searchView=list\",\"id=my-store-{$storeId}\");`",
+                "- Include a clean **Search in Store Script** input + quick-search chips that call `window.Ecwid.openPage('search', { keywords: query })` cleanly (queuing via `Ecwid.OnAPILoaded.add` if still loading).",
+            ]);
+
+        $stackInstructions = $stack === 'wordpress'
+            ? implode("\n", [
+                "PLATFORM: WordPress Theme + Custom Plugin + Live Browser Preview.",
+                "- Create a complete standalone `index.html` in the current directory for instant live preview.",
+                "- Also create `wp-theme/style.css` (valid WordPress Theme header for '{$brand}'), `wp-theme/functions.php` (enqueuing assets + Ecwid cleanUrls:true), `wp-theme/header.php`, `wp-theme/footer.php`, `wp-theme/front-page.php`, and `wp-theme/index.php`.",
+                "- NEVER auto-activate plugins on production (`auto_activate: false`).",
+            ])
+            : implode("\n", [
+                "PLATFORM: Modern Framework Website (" . ($siteMode === 'landing' ? '1-Page Conversion Landing Site' : 'Full-Menu Multi-Page E-Commerce Site') . ").",
+                "- Create a standalone, production-ready `index.html` directly in the current directory (self-contained CSS + smooth vanilla JS animations + responsive design so opening `index.html` works immediately with zero build step).",
+                ($siteMode === 'ecommerce'
+                    ? "- Also create cohesive sub-pages: `shop.html` (dedicated live store script page), `blog.html`, `about.html`, and `contact.html`."
+                    : "- Make `index.html` a razor-sharp, high-converting 1-page flagship product showroom with interactive trim switcher, clickable engineering hotspots on the hero photo, verified spec table, FAQ accordion, and live Search-in-Script store."),
+            ]);
 
         $prompt = implode("\n", [
-            "You are a senior award-winning web designer and full-stack developer building a REAL, 100% UNIQUE commercial heavy-equipment e-commerce website from scratch in an EMPTY folder for TYPHON Machinery.",
-            "MANDATORY BRAND RULE: ALL machinery, models, product titles, headings, specs, testimonials, and copy MUST be for **TYPHON Machinery** (e.g. TYPHON STOMP V900, TYPHON TERROR III, TYPHON KUVUO, TYPHON TITAN Wheel Loader, TYPHON VIGOR Forklift). NEVER invent or use any other equipment manufacturer brand.",
-            "Site Name: {$brand} (Official TYPHON Machinery Dealer) | Domain: {$domain} | Website Class: {$cls}",
-            $singleProductRule,
-            "Creative Direction: {$styleHint}. Do NOT copy any generic dark template — invent a genuinely original layout, color palette, Google Font pairing, navigation structure, hero composition, and card design specifically for this TYPHON Machinery storefront.",
+            "You are a principal industrial web designer & engineer building a PREMIUM, 100% product-accurate website in the current working directory.",
+            "Site Name: {$brand} | Domain: {$domain} | Class: {$cls} | Mode: {$siteMode} | Platform: {$stack}",
+            $productFocusRule,
+            "Visual Direction: {$styleHint}. Use crisp architectural spacing, high-contrast typography (Space Grotesk + Inter + JetBrains Mono via Google Fonts), subtle scroll-reveal animations, and ZERO messy generic dark boxes or broken images.",
             "",
             $stackInstructions,
             "",
-            "MANDATORY CONTENT & FEATURES (make it long, rich, and agency-grade like a real US machinery dealership):",
-            "1. Use ONLY real image paths from this local library (they already exist at `../_assets/`): " . implode(', ', $assetsList),
-            "2. Feature at least 4 flagship machines (Mini Excavators, Skid Steer Track Loaders, Wheel Loaders, Forklifts) — each with 5 clickable angle thumbnail photos and an interactive Quick-Inspect modal or spec drawer.",
-            "3. Include rich, long-form dealership sections: Hero + Trust Stats, Flagship Fleet Showcase, Full Side-by-Side Technical Specs Comparison Table, Compatible Hydraulic Attachments (6 implements), 48-State USA Freight & Delivery Process, Verified Contractor Testimonials, 3 Technical Buying/Maintenance Articles, Interactive FAQ Accordion, and a Multi-Column Footer.",
-            "4. Embed the live Ecwid Store (`#{$storeId}`) with Clean URLs enabled (NO `#!` hashbangs):",
-            "   - `window.ec = window.ec || {}; window.ec.config = window.ec.config || {}; window.ec.config.storefrontUrls = { cleanUrls: true };`",
-            "   - `<script data-cfasync=\"false\" src=\"https://app.ecwid.com/script.js?{$storeId}&data_platform=code\" charset=\"utf-8\" async></script>`",
-            "   - `<div id=\"my-store-{$storeId}\"></div>` + `xProductBrowser(...)`.",
-            "5. Create `.htaccess` with Apache clean-URL rewrite rules.",
-            "6. Write all files directly in the current working directory. Reply briefly with the list of files created and the unique visual design you chose.",
+            "STRICT ASSET RULES:",
+            "- Use ONLY these verified root-relative image paths (never relative `../_assets/`, always `/generated-websites/_assets/...`):",
+            "  " . implode("\n  ", $assetsList),
+            "",
+            $storeDirective,
+            "",
+            "Write all files directly in the current working directory right now (fast & clean). Reply with a 3-line summary of files written.",
         ]);
+
+        $st = $this->status();
+        $cmd = [$binary];
+        $cmd[] = '--mode';
+        $cmd[] = $st['full_access'] ? 'auto' : 'accept-edits';
+        if ($st['full_access']) {
+            $cmd[] = '--dangerously-skip-permissions';
+        }
+        $cmd[] = '--effort';
+        $cmd[] = $st['effort'];
+        $cmd[] = '--disable-slash-commands';
+        $assetsDir = public_path('generated-websites/_assets');
+        if (is_dir($assetsDir)) {
+            $cmd[] = '--add-dir';
+            $cmd[] = $assetsDir;
+        }
+        $cmd[] = '--print-timeout';
+        $cmd[] = $timeoutSeconds . 's';
+        $cmd[] = '--output-format';
+        $cmd[] = 'text';
+        $cmd[] = '--print';
+        $cmd[] = $prompt;
 
         $startedAt = microtime(true);
         try {
-            $process = new Process([
-                $binary,
-                '--mode', 'accept-edits',
-                '--disable-slash-commands',
-                '--print-timeout', $timeoutSeconds . 's',
-                '--output-format', 'text',
-                '--print', $prompt,
-            ], $outDir);
-            $process->setTimeout($timeoutSeconds + 20);
+            $process = new Process($cmd, $outDir, $this->buildProcessEnv());
+            $process->setTimeout($timeoutSeconds + 25);
             $process->run();
 
             $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
             $indexPath = rtrim($outDir, '/') . '/index.html';
             $distIndexPath = rtrim($outDir, '/') . '/dist/index.html';
-            $hasDistBuild = File::exists($distIndexPath) && strlen(File::get($distIndexPath)) > 250;
+            $hasDistBuild = File::exists($distIndexPath) && strlen(File::get($distIndexPath)) > 400;
             $entryFile = $hasDistBuild ? 'dist/index.html' : (File::exists($indexPath) ? 'index.html' : null);
 
             $htmlContent = $entryFile ? File::get(rtrim($outDir, '/') . '/' . $entryFile) : '';
-            $valid = $hasDistBuild || ($entryFile !== null && strlen($htmlContent) > 1200);
+            $valid = $hasDistBuild || ($entryFile !== null && strlen($htmlContent) > 1500 && str_contains(strtolower($htmlContent), '<html'));
 
             if (! $process->isSuccessful() || ! $valid) {
-                Log::warning('AgyCliService from-scratch build failed or incomplete', [
+                Log::warning('AgyCliService build incomplete — falling back cleanly', [
                     'exit_code' => $process->getExitCode(),
                     'valid'     => $valid,
+                    'elapsed'   => $elapsedMs,
                     'stderr'    => mb_substr($process->getErrorOutput(), 0, 500),
                 ]);
                 return [
@@ -190,9 +246,14 @@ class AgyCliService
                 ];
             }
 
+            // Rewrite any accidental relative ../_assets/ paths to root-relative /generated-websites/_assets/
+            if (str_contains($htmlContent, '../_assets/')) {
+                File::put(rtrim($outDir, '/') . '/' . $entryFile, str_replace('../_assets/', '/generated-websites/_assets/', $htmlContent));
+            }
+
             $filesCreated = array_map(
                 fn ($f) => $f->getRelativePathname(),
-                array_slice(File::allFiles($outDir), 0, 40)
+                array_slice(File::allFiles($outDir), 0, 60)
             );
 
             return [
@@ -203,30 +264,39 @@ class AgyCliService
                 'summary'       => trim(mb_substr($process->getOutput(), 0, 800)),
             ];
         } catch (\Throwable $e) {
-            Log::warning('AgyCliService exception during from-scratch build', ['error' => $e->getMessage()]);
+            Log::warning('AgyCliService exception during build', ['error' => $e->getMessage()]);
             return ['ok' => false, 'reason' => $e->getMessage()];
         }
     }
 
     /**
-     * General-purpose non-interactive code helper via Antigravity `agy` CLI.
+     * General-purpose non-interactive Antigravity `agy` CLI prompt runner (full-access auto mode).
      */
-    public function generateCode(string $prompt, ?string $cwd = null, int $timeoutSeconds = 90): array
+    public function generateCode(string $prompt, ?string $cwd = null, int $timeoutSeconds = 120): array
     {
         $binary = $this->resolveBinary();
         if (! $binary) {
             return ['ok' => false, 'output' => '', 'reason' => 'agy CLI not installed'];
         }
 
+        $st = $this->status();
+        $cmd = [$binary, '--mode', $st['full_access'] ? 'auto' : 'accept-edits'];
+        if ($st['full_access']) {
+            $cmd[] = '--dangerously-skip-permissions';
+        }
+        $cmd[] = '--effort';
+        $cmd[] = $st['effort'];
+        $cmd[] = '--disable-slash-commands';
+        $cmd[] = '--print-timeout';
+        $cmd[] = $timeoutSeconds . 's';
+        $cmd[] = '--output-format';
+        $cmd[] = 'text';
+        $cmd[] = '--print';
+        $cmd[] = $prompt;
+
         try {
-            $process = new Process([
-                $binary,
-                '--disable-slash-commands',
-                '--print-timeout', $timeoutSeconds . 's',
-                '--output-format', 'text',
-                '--print', $prompt,
-            ], $cwd ?: base_path());
-            $process->setTimeout($timeoutSeconds + 10);
+            $process = new Process($cmd, $cwd ?: base_path(), $this->buildProcessEnv());
+            $process->setTimeout($timeoutSeconds + 15);
             $process->run();
 
             if (! $process->isSuccessful()) {
@@ -237,5 +307,21 @@ class AgyCliService
         } catch (\Throwable $e) {
             return ['ok' => false, 'output' => '', 'reason' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Ensure HOME and PATH are always preserved when invoked from PHP-FPM / Laravel serve.
+     */
+    private function buildProcessEnv(): array
+    {
+        $home = getenv('HOME') ?: '/Users/soporadararin';
+        $path = getenv('PATH') ?: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
+        if (! str_contains($path, $home . '/.local/bin')) {
+            $path = $home . '/.local/bin:' . $path;
+        }
+        return [
+            'HOME' => $home,
+            'PATH' => $path,
+        ];
     }
 }

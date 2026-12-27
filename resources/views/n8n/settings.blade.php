@@ -42,33 +42,50 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2.5">
+                <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="text-xs font-extrabold text-slate-900 dark:text-white">Antigravity (`agy` CLI) Smart Code Engine</div>
+                        <div class="text-xs font-extrabold text-slate-900 dark:text-white">🤖 Antigravity (`agy` CLI) Full-Access Auto-Run Engine</div>
                         @if(!empty($agyStatus['installed']))
-                            <span style="background:#d1fae5;color:#047857;" class="px-2 py-0.5 rounded-full text-[10px] font-black">● agy CLI Ready</span>
+                            <span style="background:#d1fae5;color:#047857;" class="px-2 py-0.5 rounded-full text-[10px] font-black">● Connected &amp; Ready</span>
                         @else
                             <span style="background:#fee2e2;color:#b91c1c;" class="px-2 py-0.5 rounded-full text-[10px] font-black">Not Installed</span>
                         @endif
                     </div>
-                    <div class="text-[11px] text-slate-500">
-                        Automatically invokes Antigravity `agy` CLI to craft/upgrade website HTML/CSS/JS whenever higher coding intelligence is needed than Gemini Flash Lite.
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                        Runs Antigravity (`agy`) non-interactively in a detached background worker so websites are built from scratch with product-accurate imagery, custom UI, SQL DB &amp; Search-in-Script while streaming live on Live Monitor.
                         @if(!empty($agyStatus['binary']))
-                            <div class="font-mono text-[10px] text-slate-400 mt-0.5">Binary: {{ $agyStatus['binary'] }}</div>
+                            <div class="font-mono text-[10px] text-slate-500 mt-0.5">Binary: {{ $agyStatus['binary'] }}</div>
                         @endif
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <input type="checkbox" name="agy_full_access" value="1" {{ ($agyStatus['full_access'] ?? true) ? 'checked' : '' }} class="w-4 h-4 rounded accent-indigo-600">
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Code Generation Mode</label>
+                            <div class="text-xs font-bold text-slate-900 dark:text-white">Full-Access Auto-Run (`--mode auto --dangerously-skip-permissions`)</div>
+                            <div class="text-[10.5px] text-slate-500">Auto-approves file creation, asset linking &amp; scaffold steps without pausing for interactive prompts.</div>
+                        </div>
+                    </label>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Engine</label>
                             <select name="agy_code_engine" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs">
-                                <option value="auto_fallback" {{ ($agyStatus['mode'] ?? 'auto_fallback') === 'auto_fallback' ? 'selected' : '' }}>Auto-Fallback (Flagship Template + On-Demand agy CLI)</option>
-                                <option value="always_agy" {{ ($agyStatus['mode'] ?? '') === 'always_agy' ? 'selected' : '' }}>Always Use Antigravity agy CLI for Websites</option>
+                                <option value="always_agy" {{ ($agyStatus['mode'] ?? 'always_agy') === 'always_agy' ? 'selected' : '' }}>🤖 Antigravity Auto-Run (Default)</option>
+                                <option value="auto_fallback" {{ ($agyStatus['mode'] ?? '') === 'auto_fallback' ? 'selected' : '' }}>⚡ Smart Auto + agy Fallback</option>
                                 <option value="gemini_only" {{ ($agyStatus['mode'] ?? '') === 'gemini_only' ? 'selected' : '' }}>Fast Template / Gemini Only</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Custom `agy` Binary Path (optional)</label>
-                            <input type="text" name="agy_cli_path" value="{{ $agyCliPath ?? '' }}" placeholder="Auto-detect (~/.local/bin/agy)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Speed / Reasoning Effort</label>
+                            <select name="agy_effort" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                                <option value="low" {{ ($agyStatus['effort'] ?? 'medium') === 'low' ? 'selected' : '' }}>Fast (~30-60s · low)</option>
+                                <option value="medium" {{ ($agyStatus['effort'] ?? 'medium') === 'medium' ? 'selected' : '' }}>Balanced Smart (~1-2m · medium)</option>
+                                <option value="high" {{ ($agyStatus['effort'] ?? 'medium') === 'high' ? 'selected' : '' }}>Deep Agency (~2-4m · high)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Custom `agy` Path</label>
+                            <input type="text" name="agy_cli_path" value="{{ $agyCliPath ?? '' }}" placeholder="Auto (~/.local/bin/agy)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
                         </div>
                     </div>
                 </div>

@@ -12,7 +12,7 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5"
      x-data="{
         tab: '{{ $initialTab }}',
-        launchTab: 'blog',
+        launchTab: 'website_build',
         setTab(t) {
             this.tab = t;
             const url = new URL(window.location.href);
@@ -123,9 +123,9 @@
             </div>
         </form>
 
-        <!-- Auto-Build Website (Sequential web1, web2... · Framework or WordPress + Plugins · Code + SQL Database) -->
+        <!-- Auto-Build Website (Sequential web1, web2... · Framework or WordPress + Plugins · Antigravity Full-Access Auto-Run) -->
         <form x-show="launchTab === 'website_build'" x-cloak method="POST" action="{{ route('n8n.digital.launch') }}"
-              x-data="{ siteMode: 'ecommerce', stack: 'framework', buildEngine: 'gemini_fast', showScript: false, submitting: false }"
+              x-data="{ siteMode: 'landing', stack: 'framework', buildEngine: '{{ (!empty($agyStatus['enabled']) && ($agyStatus['mode'] ?? 'always_agy') === 'always_agy') ? 'agy_cli' : 'gemini_fast' }}', showScript: false, submitting: false }"
               @submit="submitting = true"
               class="space-y-4">
             @csrf
@@ -133,6 +133,20 @@
             <input type="hidden" name="site_mode" :value="siteMode">
             <input type="hidden" name="stack" :value="stack">
             <input type="hidden" name="build_engine" :value="buildEngine">
+
+            <!-- Antigravity Connection Status Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border {{ !empty($agyStatus['installed']) ? 'border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800' : 'border-amber-200 bg-amber-50' }} text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full {{ !empty($agyStatus['installed']) ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                    <span class="font-extrabold text-slate-900 dark:text-white">
+                        {{ !empty($agyStatus['installed']) ? 'Antigravity (agy CLI) Connected · Full-Access Auto-Run Ready' : 'Antigravity CLI not detected' }}
+                    </span>
+                    @if(!empty($agyStatus['installed']))
+                        <span class="font-mono text-[10.5px] text-slate-500">({{ $agyStatus['effort'] ?? 'medium' }} effort · non-blocking live build)</span>
+                    @endif
+                </div>
+                <a href="{{ route('n8n.settings') }}" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline" style="text-decoration:none;">Configure Antigravity →</a>
+            </div>
 
             <!-- 1. Choose Platform (ONLY Framework vs WordPress + Plugins) + Site Mode -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -184,10 +198,10 @@
                     </select>
                 </div>
                 <div class="md:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">AI Speed</label>
-                    <select x-model="buildEngine" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
-                        <option value="gemini_fast">⚡ Fast Gemini (~15s)</option>
-                        <option value="agy_cli">🤖 agy CLI (~2-5m)</option>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">AI Engine</label>
+                    <select x-model="buildEngine" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs font-semibold">
+                        <option value="agy_cli">🤖 Antigravity Auto (~1-2m)</option>
+                        <option value="gemini_fast">⚡ Instant Smart (~5s)</option>
                     </select>
                 </div>
                 <div class="md:col-span-2">

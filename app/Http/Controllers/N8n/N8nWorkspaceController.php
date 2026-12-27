@@ -453,6 +453,7 @@ class N8nWorkspaceController extends Controller
             'generatedWebsites'      => $generatedWebsites,
             'websiteFactoryLastDate' => $websiteFactoryLastDate,
             'contentSchedule'        => $contentSchedule,
+            'agyStatus'              => app(\App\Services\N8n\AgyCliService::class)->status(),
             'automationEnabled'      => AiSetting::isAutomationEnabled(),
             'userPerms'              => $this->perms->permissionsFor($user),
             'permsService'           => $this->perms,
@@ -504,26 +505,47 @@ class N8nWorkspaceController extends Controller
                     'workflow'   => 'digital-website-auto-builder',
                     'department' => 'digital',
                     'platform'   => 'website',
-                    'ref_id'     => $domainInput ?: ($brandInput ?: 'agy-' . $stackInput . '-build'),
+                    'ref_id'     => $domainInput ?: ($nicheInput ?: ($brandInput ?: 'agy-' . $stackInput . '-build')),
                     'status'     => 'running',
                     'model'      => 'antigravity-agy-cli-' . $stackInput,
                     'created_at' => now(),
                 ]);
 
-                \App\Jobs\BuildWebsiteWithAgyJob::dispatch([
-                    'brand_name'     => $brandInput,
-                    'domain'         => $domainInput,
-                    'website_class'  => $classInput,
-                    'stack'          => $stackInput,
-                    'design_style'   => $styleInput,
-                    'site_mode'      => $siteModeInput,
-                    'niche'          => $nicheInput,
-                    'ecwid_store_id' => $ecwidInput,
-                    'store_script'   => $storeScriptInput,
-                    'build_engine'   => 'agy_cli',
-                ], $actorId, $runningEvent->id);
+                // Spawn detached non-blocking background worker so php artisan serve never stalls
+                $jobPayload = [
+                    'actor_id' => $actorId,
+                    'event_id' => $runningEvent->id,
+                    'options'  => [
+                        'brand_name'     => $brandInput,
+                        'domain'         => $domainInput,
+                        'website_class'  => $classInput,
+                        'stack'          => $stackInput,
+                        'design_style'   => $styleInput,
+                        'site_mode'      => $siteModeInput,
+                        'niche'          => $nicheInput,
+                        'ecwid_store_id' => $ecwidInput,
+                        'store_script'   => $storeScriptInput,
+                        'build_engine'   => 'agy_cli',
+                    ],
+                ];
+                $jobFile = storage_path('app/agy-job-' . $runningEvent->id . '.json');
+                \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($jobFile));
+                \Illuminate\Support\Facades\File::put($jobFile, json_encode($jobPayload, JSON_UNESCAPED_SLASHES));
 
-                return back()->with('success', 'Started Antigravity (agy CLI) ' . strtoupper($stackInput) . ' Website Build! Watch it live in Live Monitor until 100% DONE.');
+                $logFile = storage_path('logs/agy-build-' . $runningEvent->id . '.log');
+                $phpBin = PHP_BINARY ?: '/opt/homebrew/bin/php';
+                $script = base_path('scripts/run-agy-website-build.php');
+                $cmd = sprintf(
+                    'nohup %s %s %s > %s 2>&1 &',
+                    escapeshellarg($phpBin),
+                    escapeshellarg($script),
+                    escapeshellarg($jobFile),
+                    escapeshellarg($logFile)
+                );
+                @exec($cmd);
+
+                return redirect()->route('n8n.monitor')
+                    ->with('success', 'Started Antigravity (agy CLI Full-Access Auto-Run) ' . strtoupper($stackInput) . ' Website Build! Watching live progress until 100% DONE.');
             }
 
             $built = app(\App\Services\N8n\AiWebsiteBuilderService::class)->buildDailyWebsite([
@@ -1957,6 +1979,8 @@ class N8nWorkspaceController extends Controller
             'n8n_editor_url'        => ['required', 'url', 'max:255'],
             'n8n_target_board_id'   => ['nullable', 'integer', 'exists:boards,id'],
             'agy_code_engine'       => ['nullable', 'in:auto_fallback,always_agy,gemini_only'],
+            'agy_full_access'       => ['nullable', 'boolean'],
+            'agy_effort'            => ['nullable', 'in:low,medium,high'],
             'agy_cli_path'          => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -1969,6 +1993,10 @@ class N8nWorkspaceController extends Controller
         AiSetting::setValue('n8n_target_board_id', (string) ($validated['n8n_target_board_id'] ?? ''), (string) $actor->id);
         if (! empty($validated['agy_code_engine'])) {
             AiSetting::setValue('agy_code_engine', $validated['agy_code_engine'], (string) $actor->id);
+        }
+        AiSetting::setValue('agy_full_access', $request->boolean('agy_full_access') ? 'true' : 'false', (string) $actor->id);
+        if (! empty($validated['agy_effort'])) {
+            AiSetting::setValue('agy_effort', $validated['agy_effort'], (string) $actor->id);
         }
         AiSetting::setValue('agy_cli_path', trim((string) ($validated['agy_cli_path'] ?? '')), (string) $actor->id);
 

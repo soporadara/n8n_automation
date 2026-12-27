@@ -121,14 +121,28 @@ class AiWebsiteBuilderService
                 'website_class'  => $websiteClass,
                 'ecwid_store_id' => $ecwidStoreId,
                 'stack'          => $stack,
-                'style_hint'     => $theme['label'] . ' (' . $siteMode . ', primary accent ' . $accent . ') — create a completely original layout & visual hierarchy',
+                'site_mode'      => $siteMode,
+                'niche'          => $nicheHint,
+                'store_script'   => $customStoreScript,
+                'style_hint'     => $theme['label'] . ' (' . $siteMode . ', primary accent ' . $accent . ') — build a crisp Swiss-industrial architectural showroom with interactive trim switcher, engineering hotspots, and live Search-in-Script',
             ]);
             if (! empty($agyRes['ok'])) {
                 $builtFromScratch = true;
                 $codeEngine = 'antigravity-agy-cli-' . $stack;
                 $entryFile = (string) ($agyRes['entry_file'] ?? 'index.html');
-                $filesCreated = $agyRes['files_created'] ?? [];
-                $agySummary = $agyRes['summary'] ?? 'Built from scratch by Antigravity agy CLI';
+                $agySummary = $agyRes['summary'] ?? 'Built from scratch by Antigravity agy CLI (Full-Access Auto-Run)';
+
+                // Always guarantee .htaccess, SQL Database bundle, and WordPress plugin manifest alongside agy code
+                if (! File::exists($outDir . '/.htaccess')) {
+                    File::put($outDir . '/.htaccess', $this->renderHtaccess());
+                }
+                if (! File::exists($outDir . '/database/schema.sql')) {
+                    $this->writeDatabaseBundle($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $siteMode, $stack, $products, ['guides' => $customGuides]);
+                }
+                if ($stack === 'wordpress' && ! File::exists($outDir . '/wp-content/wp-plugins-manifest.json')) {
+                    $this->writeWordPressPluginsBundle($outDir, $slug, $brandName, $ecwidStoreId);
+                }
+                $filesCreated = array_map(fn ($f) => $f->getRelativePathname(), array_slice(File::allFiles($outDir), 0, 60));
             }
         }
 
@@ -263,14 +277,16 @@ class AiWebsiteBuilderService
         );
 
         return [
-            'skipped'     => false,
-            'slug'        => $slug,
-            'brand_name'  => $brandName,
-            'domain'      => $domain,
-            'preview_url' => $previewUrl,
-            'draft_id'    => $draft->id,
-            'event_id'    => $event->id,
-            'manifest'    => $manifest,
+            'skipped'       => false,
+            'slug'          => $slug,
+            'brand_name'    => $brandName,
+            'domain'        => $domain,
+            'preview_url'   => $previewUrl,
+            'download_url'  => $downloadUrl,
+            'build_seconds' => $manifest['build_seconds'],
+            'draft_id'      => $draft->id,
+            'event_id'      => $event->id,
+            'manifest'      => $manifest,
         ];
     }
 
