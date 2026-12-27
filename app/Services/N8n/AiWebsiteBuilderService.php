@@ -91,7 +91,12 @@ class AiWebsiteBuilderService
         $outDir = $baseGenDir . '/' . $relSitePath;
         File::ensureDirectoryExists($outDir);
 
-        $products = $this->resolveFrontProducts($ecwidStoreId);
+        $products = ! empty($options['custom_products']) && is_array($options['custom_products'])
+            ? $options['custom_products']
+            : $this->resolveFrontProducts($ecwidStoreId);
+        $customGuides = ! empty($options['custom_guides']) && is_array($options['custom_guides'])
+            ? $options['custom_guides']
+            : [];
 
         // Fast AI Engine: use Antigravity agy CLI only when explicitly requested (build_engine=agy_cli or use_agy=true);
         // otherwise run Fast Gemini AI API copy + full multi-page / landing builder (<30 seconds per website!)
@@ -130,9 +135,12 @@ class AiWebsiteBuilderService
         // Fast Gemini API Builder (completes bespoke Landing Page or Full-Menu E-Commerce site in ~5-20s)
         if (! $builtFromScratch) {
             $aiCopy = $this->generateAiSiteCopy($brandName, $domain, $websiteClass, $siteMode, $nicheHint, $products);
+            if (! empty($customGuides)) {
+                $aiCopy['guides'] = $customGuides;
+            }
             $codeEngine = ($aiCopy['ai_powered'] ?? false) ? ('gemini-' . ($aiCopy['model'] ?? '2.5-flash') . '-' . $stack) : ('kiuq-fast-' . $stack);
 
-            $indexHtml = $this->renderSiteHtml($brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $products, $stack, $theme, $siteMode, $customStoreScript, $aiCopy);
+            $indexHtml = $this->renderSiteHtml($brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $products, $stack, $theme, $siteMode, $customStoreScript, $aiCopy, $nicheHint);
             File::put($outDir . '/index.html', $indexHtml);
             File::put($outDir . '/.htaccess', $this->renderHtaccess());
 
@@ -1253,13 +1261,35 @@ HTML);
         File::put($outDir . '/contact.html', $shell('contact', 'Contact & Quote', $contactBody));
     }
 
-    private function renderSiteHtml(string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $products, string $stack = 'framework', ?array $theme = null, string $siteMode = 'ecommerce', string $customStoreScript = '', ?array $aiCopy = null): string
+    private function renderSiteHtml(string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $products, string $stack = 'framework', ?array $theme = null, string $siteMode = 'ecommerce', string $customStoreScript = '', ?array $aiCopy = null, string $nicheHint = ''): string
     {
         $theme = $theme ?: $this->designArchetypes()['carbon_studio'];
         $brandEsc = e($brand);
         $domainEsc = e($domain);
         $clsEsc = e($cls);
+        $focusLabel = $nicheHint !== '' ? $nicheHint : ($products[0]['name'] ?? 'Mini Excavator');
+        $focusEsc = e($focusLabel);
+        $defaultSearchTerm = $nicheHint !== '' ? $nicheHint : ($products[0]['model'] ?? 'TERROR XVII');
+        $defaultSearchEsc = e($defaultSearchTerm);
         $productsJson = json_encode($products, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $guideImages = ['../_assets/kuvuo-27-cab-and-controls.webp', '../_assets/v900-hydraulic-valve-inset.webp', '../_assets/why-choose-collage.jpg', '../_assets/v900-kubota-d1105-engine.webp', '../_assets/v900-triangular-track-system.webp'];
+        $guidesList = is_array($aiCopy['guides'] ?? null) && count($aiCopy['guides']) >= 1 ? $aiCopy['guides'] : [
+            ['tag' => 'Buying Guide', 'title' => 'Choosing Between a 1.8T and 2.7T Kubota Mini Excavator', 'summary' => 'Evaluate trailer towing weight, trench depth, auxiliary hydraulic flow for breakers, and zero-tail swing clearance for residential yards.'],
+            ['tag' => 'Maintenance', 'title' => '50-Hour Hydraulic, Track & Kubota Diesel Service Checklist', 'summary' => 'Exact grease zerk intervals, AW-46 hydraulic fluid specs, fuel-water separator draining, and rubber track tension calibration.'],
+            ['tag' => 'Fleet Strategy', 'title' => 'Why Compact Excavators & Track Loaders Dominate Tight Residential Jobs', 'summary' => 'Compare turf-safe rubber tracks against full-size machines on wet clay, narrow backyard gates, and rapid attachment swaps.'],
+        ];
+        $guidesCardsHtml = '';
+        foreach ($guidesList as $gi => $g) {
+            $gImg = $guideImages[$gi % count($guideImages)];
+            $gTag = e((string) ($g['tag'] ?? 'Guide'));
+            $gTitle = e((string) ($g['title'] ?? ''));
+            $gSum = e((string) ($g['summary'] ?? ''));
+            $gLink = ! empty($g['url'])
+                ? '<div style="margin-top:12px;"><a href="' . e((string) $g['url']) . '" target="_blank" rel="noopener" style="color:' . $accent . ';font-weight:700;font-size:12.5px;text-decoration:none;">Read Full Guide ↗</a></div>'
+                : '';
+            $guidesCardsHtml .= '<article style="background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden;"><img src="' . $gImg . '" alt="' . $gTitle . '" style="width:100%;height:175px;object-fit:cover;"/><div style="padding:20px;"><div class="f-cat">' . $gTag . '</div><h3 style="font-size:16.5px;margin:6px 0 8px;">' . $gTitle . '</h3><p style="font-size:13px;color:var(--muted);">' . $gSum . '</p>' . $gLink . '</div></article>';
+        }
         $fontLink = $theme['font_link'];
         $fontHead = $theme['font_head'];
         $pageBg = $theme['page_bg'];
@@ -1638,9 +1668,7 @@ HTML);
             </div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin-bottom:44px;">
-            <article style="background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden;"><img src="../_assets/kuvuo-27-cab-and-controls.webp" alt="Mini Excavator Buying Guide" style="width:100%;height:185px;object-fit:cover;"/><div style="padding:20px;"><div class="f-cat">Buying Guide</div><h3 style="font-size:17px;margin:6px 0 8px;">Choosing Between a 1.8T and 2.7T Kubota Mini Excavator</h3><p style="font-size:13px;color:var(--muted);">Evaluate trailer towing weight, trench depth, auxiliary hydraulic flow for breakers, and zero-tail swing clearance for residential yards.</p></div></article>
-            <article style="background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden;"><img src="../_assets/v900-hydraulic-valve-inset.webp" alt="Hydraulic Maintenance" style="width:100%;height:185px;object-fit:cover;"/><div style="padding:20px;"><div class="f-cat">Maintenance</div><h3 style="font-size:17px;margin:6px 0 8px;">50-Hour Hydraulic, Track &amp; Kubota Diesel Service Checklist</h3><p style="font-size:13px;color:var(--muted);">Exact grease zerk intervals, AW-46 hydraulic fluid specs, fuel-water separator draining, and rubber track tension calibration.</p></div></article>
-            <article style="background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden;"><img src="../_assets/why-choose-collage.jpg" alt="Skid Steer vs Track Loader" style="width:100%;height:185px;object-fit:cover;"/><div style="padding:20px;"><div class="f-cat">Fleet Strategy</div><h3 style="font-size:17px;margin:6px 0 8px;">Why Stand-On Track Loaders Dominate Tight Residential Jobs</h3><p style="font-size:13px;color:var(--muted);">Compare 3.8 PSI turf-safe rubber tracks against wheeled loaders on wet clay, narrow backyard gates, and rapid attachment swaps.</p></div></article>
+            {$guidesCardsHtml}
         </div>
         <div style="max-width:880px;margin:0 auto;display:grid;gap:12px;">
             <details open style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 22px;"><summary style="font-weight:700;cursor:pointer;">Are all machines powered by EPA-certified engines compliant in all 50 states?</summary><p style="margin-top:10px;font-size:13.5px;color:#475569;">Yes. Our Kubota diesel models (D902, D1105, D1703) carry full US EPA Tier-4 Final certification for commercial jobsite operation nationwide.</p></details>
@@ -1650,17 +1678,36 @@ HTML);
         </div>
     </section>
 
-    <!-- Embedded Live Ecwid Store (Clean URLs, Zero #!) -->
+    <!-- Embedded Live Ecwid Store (Clean URLs, Zero #!) + Direct Script Search -->
     <section class="store-wrap" id="ecwid-store">
         <div class="wrap">
             <div class="store-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--border);">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
                     <div>
-                        <h2 style="font-size:26px;">Live Storefront &amp; Checkout</h2>
-                        <p style="font-size:13px;color:var(--muted);">Ecwid Store #{$storeId} · Clean URLs Enabled (No #! Hashbangs)</p>
+                        <h2 style="font-size:26px;">Live Storefront &amp; Script Search</h2>
+                        <p style="font-size:13px;color:var(--muted);">Ecwid Store #{$storeId} · Search directly inside the live store script (Clean URLs, zero #!)</p>
                     </div>
                     <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">● Clean URLs Active</span>
                 </div>
+
+                <!-- Interactive Search-in-Script Bar -->
+                <form onsubmit="event.preventDefault(); searchInStoreScript(document.getElementById('store-script-q').value);"
+                      style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+                    <input id="store-script-q" type="text" value="{$defaultSearchEsc}"
+                           placeholder="Search in store script (e.g. TERROR XVII STORM, Mini Excavator, Hydraulic Thumb)..."
+                           style="flex:1;min-width:240px;padding:11px 16px;border-radius:12px;border:1.5px solid #cbd5e1;font-size:14px;outline:none;" />
+                    <button type="submit" class="btn-accent" style="padding:11px 22px;border-radius:12px;font-size:13.5px;border:none;cursor:pointer;">🔍 Search in Store Script</button>
+                </form>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px;font-size:12px;">
+                    <span style="color:var(--muted);font-weight:600;">Quick Search:</span>
+                    <button type="button" onclick="searchInStoreScript('TERROR XVII STORM')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">TERROR XVII STORM</button>
+                    <button type="button" onclick="searchInStoreScript('TERROR XVII')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">TERROR XVII</button>
+                    <button type="button" onclick="searchInStoreScript('Mini Excavator')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Mini Excavator</button>
+                    <button type="button" onclick="searchInStoreScript('Hydraulic Thumb')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Hydraulic Thumb</button>
+                    <button type="button" onclick="searchInStoreScript('Auger')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Auger &amp; Attachments</button>
+                    <span id="store-search-status" style="margin-left:auto;color:#059669;font-weight:700;font-size:11.5px;"></span>
+                </div>
+
                 {$storeWidgetHtml}
             </div>
         </div>
@@ -1776,20 +1823,38 @@ HTML);
         window.selectPin = function(id) { activePin = id; renderBp(); };
         renderBp();
 
-        // 3. Studio Fleet Cards + Quick-Inspect Modal + "See More" -> Store Script Jump
+        // 3. Studio Fleet Cards + Quick-Inspect Modal + Live Store-Script Search
         const SITE_MODE = '{$siteMode}';
         const SEE_MORE_TARGET = '{$seeMoreTarget}';
+        window.searchInStoreScript = function(rawQuery) {
+            const q = String(rawQuery || '').trim();
+            const input = document.getElementById('store-script-q');
+            if (input && q) input.value = q;
+            const statusEl = document.getElementById('store-search-status');
+            if (statusEl) statusEl.textContent = q ? ('Searching store script: "' + q + '"...') : '';
+            const storeEl = document.getElementById('ecwid-store');
+            if (storeEl) storeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const runSearch = () => {
+                if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
+                    try {
+                        window.Ecwid.openPage('search', q ? { keywords: q } : {});
+                        if (statusEl) statusEl.textContent = q ? ('✓ Showing store results for "' + q + '"') : '';
+                    } catch (e) {}
+                }
+            };
+            if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
+                runSearch();
+            } else if (window.Ecwid && window.Ecwid.OnAPILoaded && typeof window.Ecwid.OnAPILoaded.add === 'function') {
+                window.Ecwid.OnAPILoaded.add(runSearch);
+            }
+        };
         function openInEcwid(product) {
             closeInspect();
             if (SITE_MODE === 'ecommerce' && SEE_MORE_TARGET === 'shop.html') {
                 window.location.href = 'shop.html?q=' + encodeURIComponent(product.model || product.name);
                 return;
             }
-            const storeEl = document.getElementById('ecwid-store');
-            if (storeEl) storeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
-                try { window.Ecwid.openPage('search', { keywords: product.model || product.name }); } catch (e) {}
-            }
+            window.searchInStoreScript(product.model || product.name);
         }
         window.openInspect = function(idx) {
             const p = PRODUCTS[idx];
