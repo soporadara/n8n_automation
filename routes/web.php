@@ -27,6 +27,10 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.stats.view|admin.audit.read|admin.ai.configure')
             ->name('dashboard');
 
+        Route::get('/dashboard/live', [N8nWorkspaceController::class, 'dashboardLive'])
+            ->middleware('ai.permission:digital.stats.view|admin.audit.read|admin.ai.configure')
+            ->name('dashboard.live');
+
         Route::get('/reviews', [N8nWorkspaceController::class, 'reviews'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
             ->name('reviews');

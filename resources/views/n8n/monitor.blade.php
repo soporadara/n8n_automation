@@ -90,6 +90,10 @@
         loading: false,
         launching: false,
         autoRefresh: true,
+        etag: '',
+        clientMs: 0,
+        cacheHit: false,
+        pollTimer: null,
 
         blueprints: {
             website: {
@@ -191,28 +195,52 @@
             localStorage.setItem('im-monitor-water-flow', this.waterFlowOn ? '1' : '0');
         },
 
-        async fetchStatus() {
+        scheduleNextPoll() {
+            if (this.pollTimer) clearTimeout(this.pollTimer);
+            if (!this.autoRefresh || document.hidden) return;
+            const delay = this.runningCount > 0 ? 1500 : 3000;
+            this.pollTimer = setTimeout(() => this.fetchStatus(false), delay);
+        },
+
+        async fetchStatus(force = false) {
+            if (this.loading) return;
             this.loading = true;
+            const t0 = performance.now();
             try {
-                const res = await fetch('{{ route('n8n.digital.monitor-status') }}?scope=digital', { headers: { 'Accept': 'application/json' } });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (data.ok) {
-                    this.runs = data.runs || [];
-                    this.runningCount = data.running_count ?? 0;
-                    this.doneToday = data.done_today ?? 0;
-                    this.failedToday = data.failed_today ?? 0;
-                    this.queuedJobs = data.queued_jobs ?? 0;
-                    this.pendingDrafts = data.pending_drafts ?? 0;
-                    this.checkedAt = data.checked_at || this.checkedAt;
-                    this.tickOffset = 0;
-                    const activeRun = this.runs.find(r => r.running);
-                    if (activeRun && !this.selectedRunId) {
-                        this.selectedRunId = activeRun.id;
+                const headers = { 'Accept': 'application/json' };
+                if (this.etag && !force) headers['If-None-Match'] = this.etag;
+                const url = '{{ route('n8n.digital.monitor-status') }}?scope=digital' + (force ? '&force=1' : '');
+                const res = await fetch(url, { headers, cache: 'no-store' });
+                const elapsed = Math.max(1, Math.round(performance.now() - t0));
+                const newEtag = res.headers.get('ETag');
+                if (newEtag) this.etag = newEtag;
+
+                if (res.status === 304) {
+                    this.cacheHit = true;
+                    this.clientMs = elapsed;
+                    this.checkedAt = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Phnom_Penh', hour12: false });
+                } else if (res.ok) {
+                    const data = await res.json();
+                    if (data.ok) {
+                        this.runs = data.runs || [];
+                        this.runningCount = data.running_count ?? 0;
+                        this.doneToday = data.done_today ?? 0;
+                        this.failedToday = data.failed_today ?? 0;
+                        this.queuedJobs = data.queued_jobs ?? 0;
+                        this.pendingDrafts = data.pending_drafts ?? 0;
+                        this.checkedAt = data.checked_at || this.checkedAt;
+                        this.clientMs = elapsed;
+                        this.cacheHit = false;
+                        this.tickOffset = 0;
+                        const activeRun = this.runs.find(r => r.running);
+                        if (activeRun && !this.selectedRunId) {
+                            this.selectedRunId = activeRun.id;
+                        }
                     }
                 }
             } catch (e) {}
             this.loading = false;
+            this.scheduleNextPoll();
         },
 
         categoryRuns() {
@@ -367,8 +395,11 @@
         },
 
         init() {
-            this.fetchStatus();
-            setInterval(() => { if (this.autoRefresh) this.fetchStatus(); }, 3000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && this.autoRefresh) this.fetchStatus(false);
+                else if (document.hidden && this.pollTimer) clearTimeout(this.pollTimer);
+            });
+            this.fetchStatus(true);
             setInterval(() => { if (this.runningCount > 0) this.tickOffset++; }, 1000);
         }
      }"
@@ -392,7 +423,7 @@
                         <span :class="runningCount > 0 ? 'im-radar-amber' : 'im-radar-green'"
                               :style="runningCount > 0 ? 'background:#f59e0b;' : 'background:#10b981;'"
                               style="width:6px;height:6px;border-radius:999px;display:inline-block;"></span>
-                        <span x-text="runningCount > 0 ? (runningCount + ' RUNNING LIVE') : ('LIVE · ' + checkedAt)"></span>
+                        <span x-text="runningCount > 0 ? (runningCount + ' RUNNING · 1.5s') : ('LIVE · ' + checkedAt + (clientMs ? (' · ⚡' + clientMs + 'ms' + (cacheHit ? ' 304' : '')) : ''))"></span>
                     </span>
                 </div>
                 <div class="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-2.5">

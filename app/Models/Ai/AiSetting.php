@@ -15,14 +15,26 @@ class AiSetting extends Model
 
     protected $fillable = ['key', 'value', 'updated_by', 'updated_at'];
 
+    /** @var array<string, ?string> */
+    private static array $requestCache = [];
+    private static ?bool $tableExists = null;
+
     public static function getValue(string $key, ?string $default = null): ?string
     {
+        if (array_key_exists($key, self::$requestCache)) {
+            return self::$requestCache[$key] ?? $default;
+        }
+
         try {
-            if (! Schema::hasTable('ai_settings')) {
+            if (self::$tableExists === null) {
+                self::$tableExists = Schema::hasTable('ai_settings');
+            }
+            if (! self::$tableExists) {
                 return $default;
             }
             $row = static::find($key);
-            return $row ? $row->value : $default;
+            self::$requestCache[$key] = $row ? $row->value : null;
+            return self::$requestCache[$key] ?? $default;
         } catch (\Throwable $e) {
             return $default;
         }
@@ -34,6 +46,7 @@ class AiSetting extends Model
             ['key' => $key],
             ['value' => $value, 'updated_by' => $actorId, 'updated_at' => now()]
         );
+        self::$requestCache[$key] = $value;
     }
 
     public static function isAutomationEnabled(): bool

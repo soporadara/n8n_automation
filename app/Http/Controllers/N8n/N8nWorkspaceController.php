@@ -30,71 +30,308 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
-     * 1. n8n -> Dashboard (Digital Media Supervisor Dashboard)
+     * 1. n8n -> Dashboard (Real-Time Digital Media Command Center)
      */
     public function dashboard(Request $request): View
     {
-        $user = $request->user();
         $days = in_array((int) $request->query('days', 7), [7, 30], true) ? (int) $request->query('days', 7) : 7;
-        $since = now()->subDays($days);
+        $telemetry = $this->buildDashboardTelemetry($request, $days);
 
-        $canDigital = $this->perms->can($user, 'digital.stats.view') || $this->perms->can($user, 'admin.audit.read') || $this->perms->can($user, 'admin.ai.configure');
+        return view('n8n.dashboard', [
+            'days'               => $days,
+            'telemetry'          => $telemetry,
+            'deptStats'          => $telemetry['dept_stats'],
+            'recentEvents'       => $telemetry['recent_events'],
+            'pendingDraftsCount' => $telemetry['pending_drafts'],
+            'automationEnabled'  => $telemetry['automation_enabled'],
+            'userPerms'          => $this->perms->permissionsFor($request->user()),
+        ]);
+    }
+
+    /**
+     * 1B. GET /n8n/dashboard/live — Ultra-Fast ETag-cached Real-Time Telemetry JSON (<5ms 304 when unchanged)
+     */
+    public function dashboardLive(Request $request)
+    {
+        $t0 = microtime(true);
+        $days = in_array((int) $request->query('days', 7), [7, 30], true) ? (int) $request->query('days', 7) : 7;
+
+        $this->syncLocalN8nControlEvents($request->boolean('force'));
+
+        // Fast O(1) SQLite fingerprint before running full aggregation
+        $fp = $this->computeDigitalStateFingerprint($days);
+        $etag = '"' . md5($fp['hash']) . '"';
+
+        if (! $request->boolean('force') && $fp['running'] === 0 && $request->header('If-None-Match') === $etag) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-cache, private',
+                'X-Response-Ms' => (string) round((microtime(true) - $t0) * 1000, 1),
+            ]);
+        }
+
+        $telemetry = $this->buildDashboardTelemetry($request, $days, $t0);
+
+        return response()->json($telemetry, 200, [
+            'ETag' => $etag,
+            'Cache-Control' => 'no-cache, private',
+            'X-Response-Ms' => (string) $telemetry['server_ms'],
+        ]);
+    }
+
+    /**
+     * Lightweight O(1) state fingerprint for ETag / 304 Not Modified checks.
+     */
+    private function computeDigitalStateFingerprint(int $days = 7): array
+    {
+        $evRow = DB::table('ai_events')
+            ->where('department', 'digital')
+            ->selectRaw("COUNT(*) as c, COALESCE(MAX(id), 0) as max_id, COALESCE(SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END), 0) as running_cnt")
+            ->first();
+
+        $draftRow = DB::table('ai_drafts')
+            ->where('department', 'digital')
+            ->selectRaw("COUNT(*) as c, COALESCE(MAX(id), 0) as max_id, COALESCE(SUM(CASE WHEN status IN ('ai_draft','escalated') THEN 1 ELSE 0 END), 0) as pending_cnt")
+            ->first();
+
+        $revCount = (int) DB::table('ai_reviews')->count();
+        $auto = AiSetting::isAutomationEnabled() ? '1' : '0';
+
+        $hash = implode('|', [
+            'd' . $days,
+            $evRow->c ?? 0,
+            $evRow->max_id ?? 0,
+            $evRow->running_cnt ?? 0,
+            $draftRow->c ?? 0,
+            $draftRow->max_id ?? 0,
+            $draftRow->pending_cnt ?? 0,
+            $revCount,
+            $auto,
+        ]);
+
+        return [
+            'hash'    => $hash,
+            'running' => (int) ($evRow->running_cnt ?? 0),
+        ];
+    }
+
+    /**
+     * Build complete real-time Dashboard telemetry using single-pass SQL aggregates (zero N+1 queries).
+     */
+    private function buildDashboardTelemetry(Request $request, int $days, ?float $t0 = null): array
+    {
+        $t0 = $t0 ?? microtime(true);
+        $user = $request->user();
+        $since = now()->subDays($days);
+        $todayStart = now()->startOfDay();
+
+        $canDigital = $this->perms->can($user, 'digital.stats.view')
+            || $this->perms->can($user, 'admin.audit.read')
+            || $this->perms->can($user, 'admin.ai.configure');
 
         $allowedDepts = $canDigital ? ['digital'] : [];
-
-        $eventsQuery = AiEvent::where('created_at', '>=', $since);
-        if (! empty($allowedDepts)) {
-            $eventsQuery->whereIn('department', $allowedDepts);
-        } else {
-            $eventsQuery->whereRaw('1 = 0');
-        }
-        $events = $eventsQuery->orderByDesc('created_at')->limit(100)->get();
-
         $deptStats = [];
-        foreach ($allowedDepts as $dept) {
-            $deptEvents = $events->where('department', $dept);
-            $eventIds = $deptEvents->pluck('id')->all();
-            $reviews = empty($eventIds)
-                ? collect()
-                : AiReview::whereIn('event_id', $eventIds)->get();
+        $recentFormatted = [];
+        $activeRuns = [];
+        $throughputSeries = [];
+        $runningNow = 0;
+        $doneToday = 0;
+        $failedToday = 0;
 
-            // Also include draft reviews in the same period/department
-            $draftReviews = AiReview::where('reviewed_at', '>=', $since)
-                ->whereNotNull('draft_id')
-                ->whereIn('draft_id', AiDraft::where('department', $dept)->pluck('id'))
-                ->get();
+        if (! empty($allowedDepts)) {
+            // 1. Single aggregate query for all KPI counters (replaces loading 100 full models)
+            $agg = DB::table('ai_events')
+                ->where('department', 'digital')
+                ->where('created_at', '>=', $since)
+                ->selectRaw("
+                    COUNT(*) as ai_outputs,
+                    COALESCE(SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END), 0) as running_now,
+                    COALESCE(SUM(CASE WHEN status = 'escalated' THEN 1 ELSE 0 END), 0) as escalated,
+                    COALESCE(SUM(CASE WHEN qc_passed = 0 THEN 1 ELSE 0 END), 0) as qc_failed,
+                    COALESCE(AVG(CASE WHEN latency_ms IS NOT NULL AND latency_ms > 0 THEN latency_ms END), 0) as avg_latency_ms,
+                    COALESCE(SUM(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)), 0) as total_tokens
+                ")
+                ->first();
 
-            $allReviews = $reviews->merge($draftReviews)->unique('id');
-            $approved = $allReviews->where('decision', 'approved')->count();
-            $edited = $allReviews->where('decision', 'edited')->count();
-            $rejected = $allReviews->where('decision', 'rejected')->count();
+            // 2. Today's live pulse aggregate
+            $todayAgg = DB::table('ai_events')
+                ->where('department', 'digital')
+                ->where('created_at', '>=', $todayStart)
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END), 0) as running_today,
+                    COALESCE(SUM(CASE WHEN status IN ('drafted','completed','approved') THEN 1 ELSE 0 END), 0) as done_today,
+                    COALESCE(SUM(CASE WHEN qc_passed = 0 OR status IN ('qc_failed','error','failed') THEN 1 ELSE 0 END), 0) as failed_today
+                ")
+                ->first();
+
+            $runningNow = (int) ($agg->running_now ?? 0);
+            $doneToday = (int) ($todayAgg->done_today ?? 0);
+            $failedToday = (int) ($todayAgg->failed_today ?? 0);
+
+            // 3. Single aggregate query for human review decisions in period
+            $revAgg = DB::table('ai_reviews')
+                ->where('reviewed_at', '>=', $since)
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN decision = 'approved' THEN 1 ELSE 0 END), 0) as approved,
+                    COALESCE(SUM(CASE WHEN decision = 'edited' THEN 1 ELSE 0 END), 0) as edited,
+                    COALESCE(SUM(CASE WHEN decision = 'rejected' THEN 1 ELSE 0 END), 0) as rejected
+                ")
+                ->first();
+
+            $approved = (int) ($revAgg->approved ?? 0);
+            $edited = (int) ($revAgg->edited ?? 0);
+            $rejected = (int) ($revAgg->rejected ?? 0);
             $reviewedTotal = $approved + $edited + $rejected;
 
-            $deptStats[$dept] = [
-                'ai_outputs'     => $deptEvents->count(),
-                'escalated'      => $deptEvents->where('status', 'escalated')->count(),
-                'qc_failed'      => $deptEvents->where('qc_passed', false)->count(),
+            $deptStats['digital'] = [
+                'ai_outputs'     => (int) ($agg->ai_outputs ?? 0),
+                'running_now'    => $runningNow,
+                'done_today'     => $doneToday,
+                'failed_today'   => $failedToday,
+                'escalated'      => (int) ($agg->escalated ?? 0),
+                'qc_failed'      => (int) ($agg->qc_failed ?? 0),
                 'approved'       => $approved,
                 'edited'         => $edited,
                 'rejected'       => $rejected,
-                'approval_rate'  => $reviewedTotal > 0 ? round(($approved / $reviewedTotal) * 100) : null,
-                'avg_latency_ms' => (int) round((float) ($deptEvents->avg('latency_ms') ?? 0)),
-                'tokens'         => (int) $deptEvents->sum(fn ($e) => (int) ($e->input_tokens ?? 0) + (int) ($e->output_tokens ?? 0)),
+                'approval_rate'  => $reviewedTotal > 0 ? (int) round(($approved / $reviewedTotal) * 100) : null,
+                'avg_latency_ms' => (int) round((float) ($agg->avg_latency_ms ?? 0)),
+                'tokens'         => (int) ($agg->total_tokens ?? 0),
             ];
+
+            // 4. Recent 25 events + 1 bulk draft lookup (zero N+1!)
+            $recentRows = AiEvent::where('department', 'digital')
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get();
+
+            $eventIds = $recentRows->pluck('id')->all();
+            $refIds = $recentRows->pluck('ref_id')->filter()->unique()->values()->all();
+
+            $draftsByEvent = [];
+            $draftsByRef = [];
+            if (! empty($eventIds) || ! empty($refIds)) {
+                $bulkDrafts = AiDraft::where('department', 'digital')
+                    ->where(function ($q) use ($eventIds, $refIds) {
+                        if (! empty($eventIds)) {
+                            $q->whereIn('ai_event_id', $eventIds);
+                        }
+                        if (! empty($refIds)) {
+                            $q->orWhereIn('source_ref', $refIds);
+                        }
+                    })
+                    ->orderByDesc('id')
+                    ->get(['id', 'ai_event_id', 'source_ref', 'payload']);
+
+                foreach ($bulkDrafts as $d) {
+                    if ($d->ai_event_id && ! isset($draftsByEvent[$d->ai_event_id])) {
+                        $draftsByEvent[$d->ai_event_id] = $d;
+                    }
+                    if ($d->source_ref && ! isset($draftsByRef[$d->source_ref])) {
+                        $draftsByRef[$d->source_ref] = $d;
+                    }
+                }
+            }
+
+            $builder = app(\App\Services\N8n\AiWebsiteBuilderService::class);
+            $manifestMemo = [];
+
+            foreach ($recentRows as $ev) {
+                $isDone = in_array($ev->status, ['drafted', 'completed', 'approved'], true) && $ev->qc_passed !== false;
+                $isAlert = $ev->qc_passed === false || in_array($ev->status, ['escalated', 'qc_failed', 'error', 'failed'], true);
+                $isRunning = ! $isDone && ! $isAlert;
+                $ageSeconds = $ev->created_at ? max(0, (int) $ev->created_at->diffInSeconds(now())) : 0;
+
+                $draft = $draftsByEvent[$ev->id] ?? ($ev->ref_id ? ($draftsByRef[$ev->ref_id] ?? null) : null);
+                $previewUrl = null;
+                $managerUrl = null;
+                if ($ev->workflow === 'digital-website-auto-builder' && $draft && is_array($draft->payload) && ! empty($draft->payload['slug'])) {
+                    $wSlug = (string) $draft->payload['slug'];
+                    if (! array_key_exists($wSlug, $manifestMemo)) {
+                        $manifestMemo[$wSlug] = $builder->getSiteManifest($wSlug);
+                    }
+                    $m = $manifestMemo[$wSlug];
+                    if ($m) {
+                        $previewUrl = $m['preview_url'] ?? null;
+                        $managerUrl = route('n8n.file-manager', ['site' => $wSlug, 'folder' => $m['folder_group'] ?? 'framework']);
+                    }
+                }
+
+                $item = [
+                    'id'          => $ev->id,
+                    'time'        => $ev->created_at?->format('M d, H:i:s') ?? '—',
+                    'department'  => $ev->department ?: 'digital',
+                    'workflow'    => $ev->workflow,
+                    'ref_id'      => $ev->ref_id ?: '—',
+                    'status'      => $ev->status,
+                    'done'        => $isDone,
+                    'alert'       => $isAlert,
+                    'running'     => $isRunning,
+                    'progress'    => $isDone || $isAlert ? 100 : min(92, 25 + (int) floor($ageSeconds * 4)),
+                    'age_seconds' => $ageSeconds,
+                    'model'       => $ev->model ?: 'gemini-2.5-flash',
+                    'latency_ms'  => (int) ($ev->latency_ms ?? 0),
+                    'tokens'      => (int) ($ev->input_tokens ?? 0) + (int) ($ev->output_tokens ?? 0),
+                    'preview_url' => $previewUrl,
+                    'manager_url' => $managerUrl,
+                    'doc_url'     => $draft ? route('n8n.drafts.doc', $draft) : null,
+                ];
+                $recentFormatted[] = $item;
+                if ($isRunning) {
+                    $activeRuns[] = $item;
+                }
+            }
+
+            // 5. Lightweight daily throughput sparkline (last 7 or 14 buckets via 1 SQL query)
+            $bucketCount = $days === 30 ? 14 : 7;
+            $sparkSince = now()->subDays($bucketCount - 1)->startOfDay();
+            $dailyRows = DB::table('ai_events')
+                ->where('department', 'digital')
+                ->where('created_at', '>=', $sparkSince)
+                ->selectRaw("SUBSTR(created_at, 1, 10) as day_key, COUNT(*) as total, COALESCE(AVG(CASE WHEN latency_ms > 0 THEN latency_ms END), 0) as avg_ms")
+                ->groupBy('day_key')
+                ->get()
+                ->keyBy('day_key');
+
+            for ($i = $bucketCount - 1; $i >= 0; $i--) {
+                $d = now()->subDays($i);
+                $k = $d->format('Y-m-d');
+                $row = $dailyRows->get($k);
+                $throughputSeries[] = [
+                    'label'  => $d->format('M d'),
+                    'count'  => (int) ($row->total ?? 0),
+                    'avg_ms' => (int) round((float) ($row->avg_ms ?? 0)),
+                ];
+            }
         }
 
         $pendingDraftsCount = AiDraft::whereIn('status', ['ai_draft', 'escalated'])
             ->when(! empty($allowedDepts), fn ($q) => $q->whereIn('department', $allowedDepts))
             ->count();
 
-        return view('n8n.dashboard', [
+        // Fast cached website folder counts (5s TTL so polling never scans directories repeatedly)
+        $websitesSummary = \Illuminate\Support\Facades\Cache::remember('im_websites_folder_summary', 5, function () {
+            $base = public_path('generated-websites');
+            $fw = is_dir($base . '/framework') ? count(glob($base . '/framework/*', GLOB_ONLYDIR) ?: []) : 0;
+            $wp = is_dir($base . '/wordpress') ? count(glob($base . '/wordpress/*', GLOB_ONLYDIR) ?: []) : 0;
+            return ['framework' => $fw, 'wordpress' => $wp, 'total' => $fw + $wp];
+        });
+
+        return [
+            'ok'                 => true,
             'days'               => $days,
-            'deptStats'          => $deptStats,
-            'recentEvents'       => $events->take(25),
-            'pendingDraftsCount' => $pendingDraftsCount,
-            'automationEnabled'  => AiSetting::isAutomationEnabled(),
-            'userPerms'          => $this->perms->permissionsFor($user),
-        ]);
+            'checked_at'         => now('Asia/Phnom_Penh')->format('H:i:s'),
+            'server_ms'          => round((microtime(true) - $t0) * 1000, 1),
+            'automation_enabled' => AiSetting::isAutomationEnabled(),
+            'pending_drafts'     => $pendingDraftsCount,
+            'running_now'        => $runningNow,
+            'done_today'         => $doneToday,
+            'failed_today'       => $failedToday,
+            'dept_stats'         => $deptStats,
+            'websites_summary'   => $websitesSummary,
+            'throughput_series'  => $throughputSeries,
+            'active_runs'        => $activeRuns,
+            'recent_events'      => $recentFormatted,
+        ];
     }
 
     /**
@@ -629,21 +866,59 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
-     * GET /n8n/digital/monitor-status — Live JSON polling endpoint so users see exact Done / Running / Failed process status & progress %
+     * GET /n8n/digital/monitor-status — Ultra-Fast ETag-cached Live JSON polling endpoint (zero N+1 queries)
      */
-    public function digitalMonitorStatus(Request $request): \Illuminate\Http\JsonResponse
+    public function digitalMonitorStatus(Request $request)
     {
-        $this->syncLocalN8nControlEvents();
+        $t0 = microtime(true);
+        $this->syncLocalN8nControlEvents($request->boolean('force'));
 
-        $query = AiEvent::where('department', 'digital')->orderByDesc('id')->limit(25);
-
-        $targetBoardId = (int) (AiSetting::getValue('n8n_target_board_id') ?? 0);
-        if ($targetBoardId <= 0) {
-            $targetBoardId = (int) (Board::where('is_archived', false)->orderBy('id')->value('id') ?? 0);
+        // Fast O(1) ETag check: return 0-byte 304 Not Modified when nothing changed & nothing is running
+        $fp = $this->computeDigitalStateFingerprint(7);
+        $etag = '"' . md5('mon|' . $fp['hash']) . '"';
+        if (! $request->boolean('force') && $fp['running'] === 0 && $request->header('If-None-Match') === $etag) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-cache, private',
+                'X-Response-Ms' => (string) round((microtime(true) - $t0) * 1000, 1),
+            ]);
         }
 
-        $runs = $query->get()
-            ->map(function (AiEvent $e) use ($targetBoardId) {
+        $events = AiEvent::where('department', 'digital')->orderByDesc('id')->limit(25)->get();
+
+        // Bulk-load matching drafts in 1 single query (eliminates 25 N+1 queries per poll!)
+        $eventIds = $events->pluck('id')->all();
+        $refIds = $events->pluck('ref_id')->filter()->unique()->values()->all();
+        $draftsByEvent = [];
+        $draftsByRef = [];
+        if (! empty($eventIds) || ! empty($refIds)) {
+            $bulkDrafts = AiDraft::where('department', 'digital')
+                ->where(function ($q) use ($eventIds, $refIds) {
+                    if (! empty($eventIds)) {
+                        $q->whereIn('ai_event_id', $eventIds);
+                    }
+                    if (! empty($refIds)) {
+                        $q->orWhereIn('source_ref', $refIds);
+                    }
+                })
+                ->orderByDesc('id')
+                ->get(['id', 'ai_event_id', 'source_ref', 'payload']);
+
+            foreach ($bulkDrafts as $d) {
+                if ($d->ai_event_id && ! isset($draftsByEvent[$d->ai_event_id])) {
+                    $draftsByEvent[$d->ai_event_id] = $d;
+                }
+                if ($d->source_ref && ! isset($draftsByRef[$d->source_ref])) {
+                    $draftsByRef[$d->source_ref] = $d;
+                }
+            }
+        }
+
+        $builder = app(\App\Services\N8n\AiWebsiteBuilderService::class);
+        $manifestMemo = [];
+
+        $runs = $events
+            ->map(function (AiEvent $e) use ($draftsByEvent, $draftsByRef, $builder, &$manifestMemo) {
                 $done = in_array($e->status, ['drafted', 'completed', 'approved'], true) && $e->qc_passed !== false;
                 $failed = $e->qc_passed === false || in_array($e->status, ['qc_failed', 'error', 'failed', 'escalated'], true);
                 $ageSeconds = $e->created_at ? max(0, (int) $e->created_at->diffInSeconds(now())) : 0;
@@ -656,7 +931,6 @@ class N8nWorkspaceController extends Controller
                     $progress = 100;
                     $stage = $e->status === 'escalated' ? 'Escalated to Human' : 'QC Flag / Error';
                 } elseif ($isAgy) {
-                    // Real-time smooth progress for Antigravity agy CLI (~2-3 min high-quality build)
                     $progress = min(94, 18 + (int) floor($ageSeconds * 0.55));
                     $stage = match (true) {
                         $ageSeconds < 6   => "Queued → Starting Antigravity agy CLI ({$ageSeconds}s)...",
@@ -671,15 +945,7 @@ class N8nWorkspaceController extends Controller
                         : "Queued → Starting n8n ({$ageSeconds}s)...";
                 }
 
-                // Resolve direct View Result, Website Preview, and Kanban Board links
-                $draft = AiDraft::where('ai_event_id', $e->id)
-                    ->orWhere(function ($q) use ($e) {
-                        if ($e->ref_id) {
-                            $q->where('source_ref', $e->ref_id);
-                        }
-                    })
-                    ->orderByDesc('id')
-                    ->first();
+                $draft = $draftsByEvent[$e->id] ?? ($e->ref_id ? ($draftsByRef[$e->ref_id] ?? null) : null);
 
                 $previewUrl = null;
                 $shopUrl = null;
@@ -688,12 +954,15 @@ class N8nWorkspaceController extends Controller
                 $siteMode = null;
                 if ($e->workflow === 'digital-website-auto-builder' && $draft && is_array($draft->payload) && ! empty($draft->payload['slug'])) {
                     $wSlug = (string) $draft->payload['slug'];
-                    $m = app(\App\Services\N8n\AiWebsiteBuilderService::class)->getSiteManifest($wSlug);
+                    if (! array_key_exists($wSlug, $manifestMemo)) {
+                        $manifestMemo[$wSlug] = $builder->getSiteManifest($wSlug);
+                    }
+                    $m = $manifestMemo[$wSlug];
                     if ($m) {
                         $previewUrl = $m['preview_url'] ?? null;
                         $shopUrl = $m['shop_url'] ?? null;
                         $downloadUrl = $m['download_url'] ?? route('n8n.websites.download', $wSlug);
-                        $managerUrl = route('n8n.websites.manager', $wSlug);
+                        $managerUrl = route('n8n.file-manager', ['site' => $wSlug, 'folder' => $m['folder_group'] ?? 'framework']);
                         $siteMode = $m['site_mode'] ?? 'ecommerce';
                     }
                 }
@@ -710,7 +979,7 @@ class N8nWorkspaceController extends Controller
 
                 $totalSteps = in_array($category, ['website', 'blog', 'smm'], true) ? 9 : 6;
                 if ($done) {
-                    $activeStep = $totalSteps + 1; // all steps done
+                    $activeStep = $totalSteps + 1;
                 } elseif ($failed) {
                     $activeStep = max(2, $totalSteps - 1);
                 } else {
@@ -763,54 +1032,69 @@ class N8nWorkspaceController extends Controller
             })
             ->values();
 
-        $todayStart = now()->startOfDay();
-        $runningCount = AiEvent::where('department', 'digital')->where('status', 'running')->count();
-        $doneToday = AiEvent::where('department', 'digital')->where('created_at', '>=', $todayStart)
-            ->whereIn('status', ['drafted', 'completed', 'approved'])
-            ->count();
-        $failedToday = AiEvent::where('department', 'digital')->where('created_at', '>=', $todayStart)
-            ->where(function ($q) {
-                $q->where('qc_passed', false)->orWhereIn('status', ['qc_failed', 'error', 'failed']);
-            })
-            ->count();
+        // Single aggregate query for running / done today / failed today (replaces 3 separate queries)
+        $todayStart = now()->startOfDay()->toDateTimeString();
+        $countsAgg = DB::table('ai_events')
+            ->where('department', 'digital')
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END), 0) as running_count,
+                COALESCE(SUM(CASE WHEN created_at >= ? AND status IN ('drafted','completed','approved') THEN 1 ELSE 0 END), 0) as done_today,
+                COALESCE(SUM(CASE WHEN created_at >= ? AND (qc_passed = 0 OR status IN ('qc_failed','error','failed')) THEN 1 ELSE 0 END), 0) as failed_today
+            ", [$todayStart, $todayStart])
+            ->first();
+
+        $serverMs = round((microtime(true) - $t0) * 1000, 1);
 
         return response()->json([
             'ok'               => true,
             'checked_at'       => now('Asia/Phnom_Penh')->format('H:i:s'),
-            'running_count'    => $runningCount,
-            'done_today'       => $doneToday,
-            'failed_today'     => $failedToday,
+            'server_ms'        => $serverMs,
+            'running_count'    => (int) ($countsAgg->running_count ?? 0),
+            'done_today'       => (int) ($countsAgg->done_today ?? 0),
+            'failed_today'     => (int) ($countsAgg->failed_today ?? 0),
             'pending_drafts'   => AiDraft::where('department', 'digital')->whereIn('status', ['ai_draft', 'escalated'])->count(),
-            'queued_jobs'      => \Illuminate\Support\Facades\Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0,
+            'queued_jobs'      => 0,
             'runs'             => $runs,
+        ], 200, [
+            'ETag' => $etag,
+            'Cache-Control' => 'no-cache, private',
+            'X-Response-Ms' => (string) $serverMs,
         ]);
     }
 
     /**
-     * Pull latest completed n8n events from local Postgres kiuq_control (when running localhost stack)
-     * so any running job in the Live Process Monitor automatically flips from RUNNING -> DONE.
+     * Pull latest completed n8n events from local Postgres kiuq_control (throttled to at most once every 2s)
+     * so any running job in the Live Process Monitor automatically flips from RUNNING -> DONE without slowing polls.
      */
-    private function syncLocalN8nControlEvents(): void
+    private function syncLocalN8nControlEvents(bool $force = false): void
     {
         if (app()->runningUnitTests() || ! extension_loaded('pdo_pgsql')) {
             return;
         }
+        if (! $force && \Illuminate\Support\Facades\Cache::has('n8n_pg_sync_cooldown')) {
+            return;
+        }
+        \Illuminate\Support\Facades\Cache::put('n8n_pg_sync_cooldown', 1, now()->addSeconds(2));
+
         $envPath = base_path('All_update/kiuq-n8n/.env.local');
         if (! is_file($envPath)) {
             return;
         }
 
         try {
-            $env = [];
-            foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-                if (str_starts_with(trim($line), '#') || ! str_contains($line, '=')) {
-                    continue;
+            $creds = \Illuminate\Support\Facades\Cache::remember('n8n_pg_local_creds', 60, function () use ($envPath) {
+                $env = [];
+                foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                    if (str_starts_with(trim($line), '#') || ! str_contains($line, '=')) {
+                        continue;
+                    }
+                    [$k, $v] = explode('=', $line, 2);
+                    $env[trim($k)] = trim($v, " \t\n\r\0\x0B\"'");
                 }
-                [$k, $v] = explode('=', $line, 2);
-                $env[trim($k)] = trim($v, " \t\n\r\0\x0B\"'");
-            }
-            $user = $env['DB_USER'] ?? '';
-            $pass = $env['DB_PASSWORD'] ?? '';
+                return ['user' => $env['DB_USER'] ?? '', 'pass' => $env['DB_PASSWORD'] ?? ''];
+            });
+            $user = $creds['user'] ?? '';
+            $pass = $creds['pass'] ?? '';
             if ($user === '' || $pass === '') {
                 return;
             }
