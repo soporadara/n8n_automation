@@ -1390,7 +1390,7 @@ HTML);
 
         // 1. shop.html — Dedicated Live Store Script Page (target of "See More" buttons!)
         $shopBody = "<div style=\"margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;\">"
-            . "<div><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Live Equipment Catalog</div><h1 style=\"font-size:34px;margin-top:4px;\">Shop All Machinery &amp; Attachments</h1><p style=\"color:#475569;margin-top:6px;\">Clean-URL storefront powered by your embedded store script. Filter by model, specs, or attachments.</p></div>"
+            . "<div><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Live Equipment Catalog</div><h1 style=\"font-size:34px;margin-top:4px;\">Shop All Machinery &amp; Attachments</h1><p style=\"color:#475569;margin-top:6px;\">Browse verified in-stock machines, attachments, and genuine factory parts with 48-state USA freight.</p></div>"
             . "<a href=\"index.html#fleet\" style=\"color:{$accent};font-weight:700;text-decoration:none;font-size:13px;\">← Back to Featured Front Models</a></div>"
             . "<div class=\"card\">{$storeEmbed}</div>"
             . "<script>const q=new URLSearchParams(location.search).get('q');if(q){window.addEventListener('load',()=>{if(window.Ecwid&&Ecwid.openPage){try{Ecwid.openPage('search',{keywords:q});}catch(e){}}});}</script>";
@@ -1457,7 +1457,7 @@ HTML);
             $faqCards .= "<div class=\"card\" style=\"margin-bottom:14px;\"><h2 style=\"font-size:18px;margin-bottom:8px;\">" . e($f['q']) . "</h2><p style=\"color:#475569;font-size:14.5px;\">" . e($f['a']) . "</p></div>";
         }
         $faqBody = "<script type=\"application/ld+json\">{$faqLd}</script>"
-            . "<div style=\"margin-bottom:24px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Answer Engine &amp; Contractor FAQ</div><h1 style=\"font-size:34px;margin-top:4px;\">Frequently Asked Questions</h1></div>"
+            . "<div style=\"margin-bottom:24px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Contractor Support &amp; Buyer Guide</div><h1 style=\"font-size:34px;margin-top:4px;\">Frequently Asked Questions</h1></div>"
             . "<div style=\"max-width:860px;\">{$faqCards}</div>";
         File::put($outDir . '/faq.html', $shell('faq', 'Frequently Asked Questions', $faqBody));
     }
@@ -1927,9 +1927,9 @@ HTML);
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
                     <div>
                         <h2 style="font-size:26px;">Live Storefront &amp; Script Search</h2>
-                        <p style="font-size:13px;color:var(--muted);">Ecwid Store #{$storeId} · Search directly inside the live store script (Clean URLs, zero #!)</p>
+                        <p style="font-size:13px;color:var(--muted);">Official Store #{$storeId} · Search real-time stock, pricing, and compatible attachments</p>
                     </div>
-                    <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">● Clean URLs Active</span>
+                    <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">● In-Stock USA Dispatch</span>
                 </div>
 
                 <!-- Interactive Search-in-Script Bar -->

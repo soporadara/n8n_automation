@@ -230,6 +230,7 @@ class AgyCliService
             "",
             "QUALITY & ANTI-CLUTTER GUARDRAILS:",
             "- NEVER reuse the same layout, header, or footer as previous sites — strictly implement the Unique Assigned Header, Footer, and Hero Layout above.",
+            "- NEVER print internal technical labels like 'SEO', 'GEO', 'AEO Verified', 'Clean URLs', or 'llms.txt' in visible customer-facing UI text, badges, headings, or footers — keep SEO/GEO/AEO strictly invisible in `<meta>`, JSON-LD, `llms.txt`, and `robots.txt`.",
             "- Keep copy punchy, visual, and scannable (2–3 line paragraphs max, bold engineering selling points, real numbers, generous whitespace — ZERO messy text blocks).",
             "- Light-first architectural showroom with crisp hairline borders, `object-contain` studio product frames, rich real jobsite/engine/cabin photography, and smooth 60fps scroll reveals.",
             "",
