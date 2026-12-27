@@ -322,6 +322,7 @@ class N8nWorkspaceController extends Controller
             'checked_at'         => now('Asia/Phnom_Penh')->format('H:i:s'),
             'server_ms'          => round((microtime(true) - $t0) * 1000, 1),
             'automation_enabled' => AiSetting::isAutomationEnabled(),
+            'shift'              => app(\App\Services\N8n\ShiftScheduleService::class)->status(),
             'pending_drafts'     => $pendingDraftsCount,
             'running_now'        => $runningNow,
             'done_today'         => $doneToday,
@@ -332,6 +333,46 @@ class N8nWorkspaceController extends Controller
             'active_runs'        => $activeRuns,
             'recent_events'      => $recentFormatted,
         ];
+    }
+
+    /**
+     * POST /n8n/autonomous/trigger — Immediately dispatch a background Antigravity (`agy` CLI) shift task
+     */
+    public function triggerAutonomousShift(Request $request): RedirectResponse
+    {
+        $action = (string) $request->input('action', 'tick');
+        if (! in_array($action, ['tick', 'write-blog', 'build-website'], true)) {
+            $action = 'tick';
+        }
+        $topic = trim((string) $request->input('topic', ''));
+        $runner = base_path('scripts/kiuq-autonomous-runner.sh');
+
+        if (! is_executable($runner)) {
+            return back()->with('error', 'Autonomous runner script is missing or not executable.');
+        }
+
+        $cmd = [$runner, $action];
+        if ($topic !== '') {
+            $cmd[] = $topic;
+        }
+
+        $home = getenv('HOME') ?: '/Users/soporadararin';
+        $proc = new \Symfony\Component\Process\Process($cmd, base_path(), [
+            'HOME'           => $home,
+            'PATH'           => $home . '/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',
+            'TZ'             => 'Asia/Phnom_Penh',
+            'KIUQ_FORCE_RUN' => '1',
+        ]);
+        $proc->setTimeout(20);
+        $proc->run();
+
+        $out = trim($proc->getOutput());
+        $json = json_decode((string) (collect(explode("\n", $out))->last() ?: '{}'), true);
+        $status = is_array($json) ? ($json['status'] ?? 'dispatched') : 'dispatched';
+        $detail = is_array($json) && ! empty($json['topic']) ? (' · ' . $json['topic']) : '';
+
+        return redirect()->route('n8n.monitor')
+            ->with('status', "Autonomous shift dispatched ({$action} → {$status}{$detail}). Watching live progress below!");
     }
 
     /**

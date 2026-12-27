@@ -164,6 +164,64 @@
         </div>
     </div>
 
+    <!-- 24-Hour Autonomous Shift & Background Antigravity Control Strip -->
+    <div class="n8n-card p-4 mb-5 border-indigo-500/20"
+         style="background:linear-gradient(135deg,rgba(15,23,42,0.96) 0%,rgba(30,27,75,0.92) 60%,rgba(17,24,39,0.96) 100%);color:#f8fafc;">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider"
+                      :style="(data.shift && data.shift.active) ? 'background:rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(52,211,153,0.4);' : 'background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(251,191,36,0.4);'">
+                    <span :style="(data.shift && data.shift.active) ? 'background:#10b981;' : 'background:#f59e0b;'"
+                          style="width:7px;height:7px;border-radius:999px;display:inline-block;"></span>
+                    <span x-text="(data.shift && data.shift.label) ? data.shift.label : 'Checking Shift...'"></span>
+                </span>
+                <span class="text-[11px] text-slate-300 font-mono">
+                    Next Change: <strong class="text-white" x-text="(data.shift && data.shift.next_change) || '—'"></strong>
+                </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
+                    @csrf
+                    <input type="hidden" name="action" value="tick">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-[11.5px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer">
+                        ▶ Run Shift Cycle Now
+                    </button>
+                </form>
+                <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
+                    @csrf
+                    <input type="hidden" name="action" value="write-blog">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-[11.5px] font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer">
+                        ✍ Write Next Pro Blog (BG)
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-[11px]">
+            <div class="rounded-xl py-2 px-2.5 border transition"
+                 :class="(data.shift && data.shift.phase === 'day_shift') ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-bold' : 'bg-white/[0.04] border-white/10 text-slate-400'">
+                <div>☀ DAY SHIFT</div>
+                <div class="text-[10px] opacity-80">07:30 – 19:30 ICT · ACTIVE</div>
+            </div>
+            <div class="rounded-xl py-2 px-2.5 border transition"
+                 :class="(data.shift && data.shift.phase === 'break_2h') ? 'bg-amber-500/20 border-amber-400/60 text-amber-200 font-bold' : 'bg-white/[0.04] border-white/10 text-slate-400'">
+                <div>⏸ 2-HR STOP</div>
+                <div class="text-[10px] opacity-80">19:30 – 21:30 ICT · PAUSED</div>
+            </div>
+            <div class="rounded-xl py-2 px-2.5 border transition"
+                 :class="(data.shift && data.shift.phase === 'night_shift') ? 'bg-indigo-500/25 border-indigo-400/70 text-indigo-200 font-bold' : 'bg-white/[0.04] border-white/10 text-slate-400'">
+                <div>🌙 NIGHT SHIFT</div>
+                <div class="text-[10px] opacity-80">21:30 – 06:00 ICT · ACTIVE</div>
+            </div>
+            <div class="rounded-xl py-2 px-2.5 border transition"
+                 :class="(data.shift && data.shift.phase === 'morning_rest') ? 'bg-slate-700/50 border-slate-500/60 text-slate-200 font-bold' : 'bg-white/[0.04] border-white/10 text-slate-400'">
+                <div>🛠 REST WINDOW</div>
+                <div class="text-[10px] opacity-80">06:00 – 07:30 ICT · PAUSED</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Live Running Jobs Banner (Auto-appears whenever any automation is running) -->
     <template x-if="data.active_runs && data.active_runs.length > 0">
         <div class="mb-5 rounded-2xl p-4 text-white border border-amber-400/40 shadow-lg im-card-enter"

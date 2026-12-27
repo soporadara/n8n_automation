@@ -31,6 +31,10 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.stats.view|admin.audit.read|admin.ai.configure')
             ->name('dashboard.live');
 
+        Route::post('/autonomous/trigger', [N8nWorkspaceController::class, 'triggerAutonomousShift'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('autonomous.trigger');
+
         Route::get('/reviews', [N8nWorkspaceController::class, 'reviews'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
             ->name('reviews');
