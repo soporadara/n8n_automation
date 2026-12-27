@@ -1,0 +1,160 @@
+{
+  "version": "2.0.0",
+  "audited_at": "2026-12-27",
+  "portfolio_summary": {
+    "live_websites_audited": 21,
+    "hostinger_wp_installs_audited": 16,
+    "custom_laravel_apps_audited": 3,
+    "nodejs_apps_audited": 2,
+    "primary_ecwid_store_id": "80100025",
+    "ecwid_embed_script": "https://app.ecwid.com/script.js?80100025&data_platform=code&data_date=2026-02-23"
+  },
+  "brand_identity": {
+    "warehouse_address": "2522 S Malt Ave., Commerce, CA 90040, United States",
+    "sales_phone": "+1 (213) 214-2203",
+    "logistics_phone": "+1 (626) 389-2472",
+    "warranty": "1-Year Commercial Parts Warranty",
+    "shipping": "Insured 48-State USA Mainland Freight",
+    "social_profiles": {
+      "facebook": "https://www.facebook.com/MiniExcaMachinery",
+      "instagram": "https://www.instagram.com/MiniExcaMachinery",
+      "youtube": "https://www.youtube.com/@MiniExcavatorMachinery",
+      "tiktok": "https://www.tiktok.com/@miniexcamachinery"
+    }
+  },
+  "design_systems": {
+    "konstructz_forest_gold": {
+      "label": "KONSTRUCTZ Forest & Brass Gold (Flagship Dealership)",
+      "source_sites": ["groundripper.com", "stonekrusher.com", "thunderdump.com"],
+      "best_for": ["ecommerce", "multi-category", "trenchers", "crushers", "dumpers"],
+      "mode": "light-first",
+      "colors": {
+        "page_bg": "#ffffff",
+        "band_bg": "#f8faf9",
+        "tertiary_bg": "#f1f4f2",
+        "primary": "#26392c",
+        "primary_dark": "#1a261e",
+        "accent": "#8c6f38",
+        "accent_hover": "#755c2e",
+        "ink": "#0f172a",
+        "muted": "#475569",
+        "border": "rgba(0, 0, 0, 0.08)",
+        "border_accent": "rgba(140, 111, 56, 0.25)"
+      },
+      "typography": {
+        "headings": "Outfit",
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "google_fonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+      },
+      "nav_pattern": "Centered pill header with Equipment mega-dropdown (All Equipment + Konstructz Series featured badge), Attachments, Store, Blog, About, Contact",
+      "card_pattern": "Crisp white cards with 1px hairline border, object-contain product frame, brass gold hover glow and translateY(-5px) lift",
+      "footer_pattern": "3-column gold-icon Contact Bar (Sales/Logistics phone, Email, Commerce CA Warehouse map) above links and social icons"
+    },
+    "kuvuo_emerald_editorial": {
+      "label": "KUVUO Deep Emerald Editorial (Precision Showroom)",
+      "source_sites": ["kuvuo.net", "kuvuo.com", "excavators.org"],
+      "best_for": ["ecommerce", "mini-excavators", "precision-catalog"],
+      "mode": "light-first",
+      "colors": {
+        "page_bg": "#ffffff",
+        "band_bg": "#f8faf9",
+        "sage_tint": "#eef5f0",
+        "primary": "#12372a",
+        "primary_mid": "#1f5d45",
+        "primary_light": "#2d7355",
+        "accent": "#d97706",
+        "accent_alt": "#b7791f",
+        "ink": "#111827",
+        "muted": "#6b7280",
+        "border": "#d7ded9"
+      },
+      "typography": {
+        "headings": "Manrope",
+        "body": "Nunito",
+        "mono": "JetBrains Mono",
+        "google_fonts": "https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Nunito:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      },
+      "nav_pattern": "Clean white top bar with deep forest primary CTA, Shop, Attachments, Support Center, Blog, Contact",
+      "card_pattern": "White cards on soft sage tint with high-contrast forest spec pills and sparingly used industrial orange Buy/Quote buttons",
+      "footer_pattern": "4-column structured footer with Primary Links, Equipment Categories, 5-Page Support Policy Suite (Warranty, Shipping, Returns, Privacy, Terms), and Socials"
+    },
+    "kuvuo_olive_sand_landing": {
+      "label": "KUVUO Olive & Warm Sand (1-Page Flagship Machine Landing)",
+      "source_sites": ["kuvuo.net/mini-excavator-landing", "1excavator.com", "mzvt.com", "minexcavator.com"],
+      "best_for": ["landing", "single-product", "terror-xvii", "spider-one", "mzvt"],
+      "mode": "warm-editorial-light",
+      "colors": {
+        "page_bg": "#f6f1e8",
+        "band_bg": "#ebe5d7",
+        "card_bg": "#fffdf8",
+        "primary": "#2f3627",
+        "primary_mid": "#5d694c",
+        "accent": "#cc8d3a",
+        "ink": "#191919",
+        "muted": "#676257",
+        "border": "rgba(47, 54, 39, 0.12)"
+      },
+      "typography": {
+        "headings": "Space Grotesk",
+        "body": "Manrope",
+        "mono": "JetBrains Mono",
+        "google_fonts": "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      },
+      "nav_pattern": "Floating frosted warm-paper navbar with machine anchor links (Variants, Engineering, Specs, FAQ, Live Store) and direct Store CTA",
+      "card_pattern": "Warm paper cards with subtle olive hairline border, interactive SKU/color selector, real 6-photo gallery switcher, and direct Ecwid.openPage checkout",
+      "footer_pattern": "Deep olive #2f3627 footer band with Commerce CA warehouse details, warranty guarantee, and direct store jump"
+    },
+    "skidsteers_slate_crimson": {
+      "label": "USA Skid Steers Slate & Crimson (High-Power Industrial Grid)",
+      "source_sites": ["skidsteers.online", "skidsteerloaders.org", "usaforklifts.org", "loader2u.com"],
+      "best_for": ["ecommerce", "skid-steers", "track-loaders", "forklifts", "wheel-loaders"],
+      "mode": "light-grid-dark-hero",
+      "colors": {
+        "page_bg": "#ffffff",
+        "band_bg": "#f8fafc",
+        "hero_dark": "#0f172a",
+        "primary": "#0f172a",
+        "accent": "#dc2626",
+        "accent_dark": "#991b1b",
+        "highlight_gold": "#fbbf24",
+        "eyebrow_green": "#022c22",
+        "ink": "#0f172a",
+        "muted": "#475569",
+        "border": "#e2e8f0"
+      },
+      "typography": {
+        "headings": "Space Grotesk",
+        "body": "Instrument Sans",
+        "mono": "JetBrains Mono",
+        "google_fonts": "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@700&family=JetBrains+Mono:wght@500;700&display=swap"
+      },
+      "nav_pattern": "High-contrast slate navigation with live Search, Equipment, Attachments, Official Store, and Blog",
+      "card_pattern": "Bright slate-50 section with dotted subtle backdrop, crimson red flanked eyebrow headers, rounded-2xl filter pills, and bold spec badges",
+      "footer_pattern": "Dark slate-950 footer with crimson accents, nationwide 48-state freight badges, and red-pill highlighted blog guides"
+    }
+  },
+  "wordpress_production_standard": {
+    "proven_themes": [
+      {"slug": "elecgreen", "usage_count": 8, "examples": ["loader2u.com", "skidsteerloaders.org", "usaforklifts.org", "forklift2u.com", "miexca.com", "liftscissor.com", "skidsteer2u.com", "rollercompactor.online"]},
+      {"slug": "avanam", "usage_count": 4, "examples": ["americanforklift.org", "avanam-plumbiz", "avanam-footflops"]},
+      {"slug": "nikstore-child", "usage_count": 1, "examples": ["rollercompactor.org"]},
+      {"slug": "rozer-child", "usage_count": 1, "examples": ["americanexcavator.net"]},
+      {"slug": "logistek", "usage_count": 1, "examples": ["americanminiexcavator.com"]}
+    ],
+    "auto_activate": false,
+    "recommended_plugins": [
+      {"slug": "woocommerce", "purpose": "Core product catalog & e-commerce framework"},
+      {"slug": "elementor", "purpose": "Visual section & landing page builder"},
+      {"slug": "ecwid-shopping-cart", "purpose": "Live Ecwid Store #80100025 checkout & clean URLs"},
+      {"slug": "seo-by-rank-math", "purpose": "SEO metadata, rich Product schema & XML sitemaps"},
+      {"slug": "litespeed-cache", "purpose": "Hostinger LiteSpeed page caching & WebP Core Web Vitals"},
+      {"slug": "woo-smart-compare", "purpose": "Side-by-side machinery spec comparison"},
+      {"slug": "woo-smart-wishlist", "purpose": "Contractor fleet shortlist / quote wishlist"},
+      {"slug": "woo-smart-quick-view", "purpose": "Fast modal product & photo inspection"},
+      {"slug": "wpforms-lite", "purpose": "Freight quote & dealership inquiry forms"},
+      {"slug": "insert-headers-and-footers", "purpose": "WPCode snippets for Ecwid cleanUrls & analytics"}
+    ],
+    "custom_clean_url_pattern": "history.replaceState({}, document.title, '/store/' + slugify(name) + '-p' + id + '/')"
+  }
+}

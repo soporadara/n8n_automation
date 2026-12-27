@@ -196,16 +196,21 @@ class AgyCliService
                     : "- Make `index.html` a razor-sharp, high-converting 1-page flagship product showroom with interactive trim switcher, clickable engineering hotspots on the hero photo, verified spec table, FAQ accordion, and live Search-in-Script store."),
             ]);
 
+        // Load audited live TYPHON portfolio design library (`docs/portfolio-design-library.json`)
+        $portfolioBrief = $this->resolvePortfolioBlueprint($siteMode, $niche . ' ' . $brand);
+
         $prompt = implode("\n", [
             "You are a principal industrial web designer & engineer building a PREMIUM, 100% product-accurate website in the current working directory.",
             "Site Name: {$brand} | Domain: {$domain} | Class: {$cls} | Mode: {$siteMode} | Platform: {$stack}",
             $productFocusRule,
-            "Visual Direction: {$styleHint}. Use crisp architectural spacing, high-contrast typography (Space Grotesk + Inter + JetBrains Mono via Google Fonts), subtle scroll-reveal animations, and ZERO messy generic dark boxes or broken images.",
+            "Visual Direction: {$styleHint}.",
+            $portfolioBrief,
+            "QUALITY GUARDRAILS: Light-first architectural showroom (crisp #ffffff / #f8faf9 / #f6f1e8 surface with dark forest/slate hero anchor — NEVER generic muddy black-box AI templates), hairline 1px borders, object-contain product frames so machines are never cropped awkwardly, smooth scroll-reveal motion, and zero broken images.",
             "",
             $stackInstructions,
             "",
             "STRICT ASSET RULES:",
-            "- Use ONLY these verified root-relative image paths (never relative `../_assets/`, always `/generated-websites/_assets/...`):",
+            "- Use ONLY these verified image URLs/paths (never relative `../_assets/`):",
             "  " . implode("\n  ", $assetsList),
             "",
             $storeDirective,
@@ -325,6 +330,51 @@ class AgyCliService
         } catch (\Throwable $e) {
             return ['ok' => false, 'output' => '', 'reason' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Load the audited TYPHON portfolio design blueprint (`docs/portfolio-design-library.json`)
+     * matching the requested site mode & product category so every new site inherits real live UI DNA.
+     */
+    public function resolvePortfolioBlueprint(string $siteMode, string $topicSeed): string
+    {
+        $path = base_path('docs/portfolio-design-library.json');
+        if (! File::exists($path)) {
+            return '';
+        }
+
+        $lib = json_decode((string) File::get($path), true);
+        if (! is_array($lib) || empty($lib['design_systems'])) {
+            return '';
+        }
+
+        $seed = strtolower($topicSeed);
+        if ($siteMode === 'landing') {
+            $key = 'kuvuo_olive_sand_landing';
+        } elseif (str_contains($seed, 'skid') || str_contains($seed, 'stomp') || str_contains($seed, 'loader') || str_contains($seed, 'forklift')) {
+            $key = 'skidsteers_slate_crimson';
+        } elseif (str_contains($seed, 'kuvuo') || str_contains($seed, 'excavator') || str_contains($seed, 'terror')) {
+            $key = 'kuvuo_emerald_editorial';
+        } else {
+            $key = 'konstructz_forest_gold';
+        }
+
+        $sys = $lib['design_systems'][$key] ?? reset($lib['design_systems']);
+        $brand = $lib['brand_identity'] ?? [];
+        $colors = json_encode($sys['colors'] ?? [], JSON_UNESCAPED_SLASHES);
+        $fonts = ($sys['typography']['headings'] ?? 'Outfit') . ' (headings) + ' . ($sys['typography']['body'] ?? 'Inter') . ' (body) + JetBrains Mono (specs)';
+        $sources = implode(', ', (array) ($sys['source_sites'] ?? []));
+
+        return implode("\n", [
+            "AUDITED LIVE PORTFOLIO DESIGN BLUEPRINT (Matched from real TYPHON sites: {$sources}):",
+            "- Preset: {$sys['label']} ({$sys['mode']})",
+            "- Exact Palette Tokens: {$colors}",
+            "- Typography: {$fonts} (Google Fonts: " . ($sys['typography']['google_fonts'] ?? '') . ")",
+            "- Navigation: " . ($sys['nav_pattern'] ?? ''),
+            "- Product Cards: " . ($sys['card_pattern'] ?? ''),
+            "- Footer & Trust Bar: " . ($sys['footer_pattern'] ?? ''),
+            "- Verified USA Warehouse & Contact: " . ($brand['warehouse_address'] ?? '2522 S Malt Ave., Commerce, CA 90040') . " | Sales: " . ($brand['sales_phone'] ?? '+1 (213) 214-2203') . " | Logistics: " . ($brand['logistics_phone'] ?? '+1 (626) 389-2472') . " | " . ($brand['warranty'] ?? '1-Year Commercial Parts Warranty'),
+        ]);
     }
 
     /**

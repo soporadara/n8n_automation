@@ -214,7 +214,7 @@ class AiWebsiteBuilderService
             'store_script'       => $customStoreScript,
             'has_custom_script'  => $customStoreScript !== '',
             'has_database_sql'   => File::exists($outDir . '/database/schema.sql'),
-            'wp_plugins'         => $stack === 'wordpress' ? ['im-machinery-showcase (bundled)', 'ecwid-shopping-cart', 'wordpress-seo (Yoast)', 'wpforms-lite', 'litespeed-cache', 'wordfence', 'updraftplus'] : [],
+            'wp_plugins'         => $stack === 'wordpress' ? ['im-machinery-showcase + clean-url.js (bundled)', 'woocommerce', 'elementor', 'ecwid-shopping-cart', 'seo-by-rank-math', 'litespeed-cache', 'woo-smart-compare', 'woo-smart-wishlist', 'woo-smart-quick-view', 'wpforms-lite', 'insert-headers-and-footers'] : [],
             'clean_urls'         => true,
             'code_engine'        => $codeEngine,
             'files_count'        => count($filesCreated),
@@ -698,12 +698,39 @@ SQL;
         $pluginDir = $outDir . '/wp-content/plugins/im-machinery-showcase';
         File::ensureDirectoryExists($pluginDir);
 
+        $cleanUrlJs = <<<'JS'
+(function () {
+    "use strict";
+    function slugify(text) {
+        return String(text || "product")
+            .normalize("NFKD")
+            .replace(/[^\w\s-]/g, "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, "-")
+            .replace(/-+/g, "-");
+    }
+    function cleanHash() {
+        var hash = window.location.hash || "";
+        var match = hash.match(/^#!\/(.+?)\/p\/([0-9]+)/i);
+        if (!match) return;
+        var name = slugify(decodeURIComponent(match[1]));
+        var id = match[2];
+        history.replaceState({}, document.title, "/store/" + name + "-p" + id + "/");
+    }
+    window.addEventListener("hashchange", cleanHash);
+    setTimeout(cleanHash, 1500);
+})();
+JS;
+        File::ensureDirectoryExists($pluginDir . '/assets');
+        File::put($pluginDir . '/assets/clean-url.js', $cleanUrlJs);
+
         $pluginPhp = <<<PHP
 <?php
 /**
  * Plugin Name: ImpossibleMachinery Front Showcase & Clean Ecwid Bridge ({$slug})
- * Description: Renders 5-photo front product cards with "See More" jump directly into Ecwid Clean-URL store (#{$storeId}). Activate manually after staging review.
- * Version: 1.0.0
+ * Description: Renders 5-photo front product cards with "See More" jump directly into Ecwid Clean-URL store (#{$storeId}) plus audited history.replaceState clean-url.js (modeled after americanforklift-ecwid-clean-url). Activate manually after staging review.
+ * Version: 2.0.0
  * Author: ImpossibleMachinery
  * License: GPL-2.0-or-later
  */
@@ -715,33 +742,49 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action( 'wp_head', function () {
     \$store_id = esc_js( get_option( 'ecwid_store_id', '{$storeId}' ) );
     echo "<script>window.ec=window.ec||{};window.ec.config=window.ec.config||{};window.ec.config.storefrontUrls={cleanUrls:true};</script>\\n";
-    echo '<script data-cfasync="false" src="https://app.ecwid.com/script.js?' . esc_attr( \$store_id ) . '&data_platform=wp" charset="utf-8" async></script>' . "\\n";
+    echo '<script data-cfasync="false" src="https://app.ecwid.com/script.js?' . esc_attr( \$store_id ) . '&data_platform=code&data_date=2026-02-23" charset="utf-8" async></script>' . "\\n";
 }, 2 );
+
+add_action( 'wp_enqueue_scripts', function () {
+    wp_enqueue_script(
+        'im-ecwid-clean-url',
+        plugin_dir_url( __FILE__ ) . 'assets/clean-url.js',
+        array(),
+        '2.0.0',
+        true
+    );
+} );
 
 add_shortcode( 'im_store_embed', function ( \$atts ) {
     \$a = shortcode_atts( [ 'store_id' => get_option( 'ecwid_store_id', '{$storeId}' ) ], \$atts );
     \$sid = preg_replace( '/[^0-9]/', '', (string) \$a['store_id'] ) ?: '{$storeId}';
     return '<div id="my-store-' . esc_attr( \$sid ) . '"></div>'
-        . '<script>window.xProductBrowser && xProductBrowser("categoriesPerRow=3","views=grid(20,3) list(60)","categoryView=grid","searchView=list","id=my-store-' . esc_js( \$sid ) . '");</script>';
+        . '<script>window.xProductBrowser && xProductBrowser("categoriesPerRow=3","views=grid(20,3) list(60) table(60)","categoryView=grid","searchView=list","id=my-store-' . esc_js( \$sid ) . '");</script>';
 } );
 PHP;
         File::put($pluginDir . '/im-machinery-showcase.php', $pluginPhp);
 
         $pluginsManifest = [
-            'site_slug'     => $slug,
-            'brand'         => $brand,
-            'auto_activate' => false,
-            'note'          => 'Install via setup-plugins.sh on staging first; NEVER auto-activate plugins directly on production.',
+            'site_slug'        => $slug,
+            'brand'            => $brand,
+            'auto_activate'    => false,
+            'audited_themes'   => ['elecgreen', 'avanam', 'nikstore-child', 'rozer-child', 'logistek'],
+            'note'             => 'Matches real audited TYPHON Hostinger WordPress stack. Install via setup-plugins.sh on staging first; NEVER auto-activate plugins directly on production.',
             'recommended_plugins' => [
-                ['slug' => 'ecwid-shopping-cart', 'purpose' => 'Live Ecwid storefront & clean-URL checkout'],
-                ['slug' => 'wordpress-seo',       'purpose' => 'Yoast SEO metadata, XML sitemaps & schema'],
-                ['slug' => 'wpforms-lite',        'purpose' => 'Contractor quote & freight inquiry forms'],
-                ['slug' => 'litespeed-cache',     'purpose' => 'Page cache, WebP optimization & Core Web Vitals'],
-                ['slug' => 'wordfence',           'purpose' => 'Firewall & malware scanning'],
-                ['slug' => 'updraftplus',         'purpose' => 'Scheduled off-site database & file backups'],
+                ['slug' => 'woocommerce',              'purpose' => 'Core product catalog & e-commerce framework (used across all live WP sites)'],
+                ['slug' => 'elementor',                'purpose' => 'Visual landing & section builder (Elecgreen / Avanam standard)'],
+                ['slug' => 'ecwid-shopping-cart',      'purpose' => 'Live Ecwid Store #' . $storeId . ' storefront & clean-URL checkout'],
+                ['slug' => 'seo-by-rank-math',         'purpose' => 'SEO metadata, Product JSON-LD schema & XML sitemaps'],
+                ['slug' => 'litespeed-cache',          'purpose' => 'Hostinger LiteSpeed page cache, WebP & Core Web Vitals'],
+                ['slug' => 'woo-smart-compare',        'purpose' => 'Side-by-side machinery specification comparison'],
+                ['slug' => 'woo-smart-wishlist',       'purpose' => 'Contractor fleet shortlist & quote wishlist'],
+                ['slug' => 'woo-smart-quick-view',     'purpose' => 'Instant product photo & spec inspection modal'],
+                ['slug' => 'wpforms-lite',             'purpose' => 'Contractor freight quote & sales inquiry forms'],
+                ['slug' => 'insert-headers-and-footers', 'purpose' => 'WPCode header/footer script snippets & clean URL config'],
             ],
             'bundled_custom_plugins' => [
                 'wp-content/plugins/im-machinery-showcase/im-machinery-showcase.php',
+                'wp-content/plugins/im-machinery-showcase/assets/clean-url.js',
             ],
         ];
         File::put($outDir . '/wp-content/wp-plugins-manifest.json', json_encode($pluginsManifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
@@ -749,13 +792,13 @@ PHP;
         $setupSh = <<<SH
 #!/usr/bin/env bash
 # Staging WordPress Plugin Installer for {$brand} ({$slug})
-# Downloads recommended plugins WITHOUT auto-activating on production.
+# Matches audited TYPHON production stack WITHOUT auto-activating on production.
 set -euo pipefail
-for PLUGIN in ecwid-shopping-cart wordpress-seo wpforms-lite litespeed-cache wordfence updraftplus; do
+for PLUGIN in woocommerce elementor ecwid-shopping-cart seo-by-rank-math litespeed-cache woo-smart-compare woo-smart-wishlist woo-smart-quick-view wpforms-lite insert-headers-and-footers; do
   echo "Installing \$PLUGIN (inactive — activate manually after staging QA)..."
   wp plugin install "\$PLUGIN" --force
 done
-echo "Done. Review wp-content/plugins/im-machinery-showcase and activate plugins manually in wp-admin."
+echo "Done. Review wp-content/plugins/im-machinery-showcase (includes clean-url.js) and activate plugins manually in wp-admin."
 SH;
         File::put($outDir . '/wp-content/setup-plugins.sh', $setupSh);
     }
@@ -1006,6 +1049,105 @@ PHP);
     public function designArchetypes(): array
     {
         return [
+            'konstructz_forest_gold' => [
+                'key'        => 'konstructz_forest_gold',
+                'label'      => 'KONSTRUCTZ Forest & Brass Gold (Audited groundripper.com / stonekrusher.com)',
+                'accent'     => '#8c6f38',
+                'dark'       => '#26392c',
+                'page_bg'    => '#ffffff',
+                'band_bg'    => '#f8faf9',
+                'font_link'  => 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap',
+                'font_head'  => "'Outfit', 'Inter', sans-serif",
+                'radius'     => '12px',
+                'hero_img'   => '../_assets/terror-xvii-storm-hero.jpg',
+                'hero_h1'    => 'KONSTRUCTZ Heavy Machinery.<br/><span>Factory Direct USA.</span>',
+                'hero_sub'   => 'Commercial mini excavators, tracked trenchers, stone crushers, and Hardox attachments shipped direct from Commerce, CA across 48 states.',
+                'extra_css'  => '
+                    body { background: #ffffff; color: #0f172a; }
+                    .nav-shell { top: 14px; }
+                    .nav-pill { background: rgba(38, 57, 44, 0.94); border: 1px solid rgba(140, 111, 56, 0.35); }
+                    .brand-mark, .nav-btn { background: #8c6f38; color: #ffffff; }
+                    .hero { background: linear-gradient(135deg, #1a261e 0%, #26392c 60%, #1d2d22 100%); }
+                    .hero-tag { background: rgba(140,111,56,0.18); border-color: rgba(140,111,56,0.45); color: #f3d79e; }
+                    .btn-accent { background: #8c6f38; color: #ffffff; box-shadow: 0 14px 30px -8px rgba(140,111,56,0.45); }
+                    .sec-kicker, .f-cat { color: #8c6f38; }
+                    .f-card { background: #ffffff; border: 1px solid rgba(0,0,0,0.08); }
+                    .f-card:hover { border-color: rgba(140,111,56,0.35); box-shadow: 0 14px 28px rgba(0,0,0,0.07); }
+                    .blueprint-band, footer { background: #1a261e; }
+                ',
+            ],
+            'kuvuo_emerald_editorial' => [
+                'key'        => 'kuvuo_emerald_editorial',
+                'label'      => 'KUVUO Deep Emerald Editorial (Audited kuvuo.net / kuvuo.com)',
+                'accent'     => '#d97706',
+                'dark'       => '#12372a',
+                'page_bg'    => '#ffffff',
+                'band_bg'    => '#eef5f0',
+                'font_link'  => 'https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Nunito:wght@400;500;600;700&display=swap',
+                'font_head'  => "'Manrope', 'Nunito', sans-serif",
+                'radius'     => '16px',
+                'hero_img'   => '../_assets/terror-iii-model.png',
+                'hero_h1'    => 'Precision Kubota Diesel<br/><span>Excavators &amp; Attachments.</span>',
+                'hero_sub'   => 'Load-sensing hydraulics, zero/tight tail swing geometry, and 1-year commercial parts warranty backed by our California warehouse.',
+                'extra_css'  => '
+                    body { background: #ffffff; color: #111827; }
+                    .nav-pill { background: rgba(18, 55, 42, 0.94); border: 1px solid rgba(255,255,255,0.12); }
+                    .brand-mark, .nav-btn { background: #d97706; color: #ffffff; }
+                    .hero { background: linear-gradient(135deg, #12372a 0%, #1f5d45 100%); }
+                    .btn-accent { background: #d97706; color: #ffffff; box-shadow: 0 14px 30px -8px rgba(217,119,6,0.45); }
+                    .sec-kicker, .f-cat { color: #1f5d45; }
+                    .blueprint-band { background: #eef5f0; color: #111827; border-top: 1px solid #d7ded9; border-bottom: 1px solid #d7ded9; }
+                    .blueprint-band .sec-title, .bp-card h4 { color: #12372a !important; }
+                    .bp-card { background: #ffffff; border-color: #d7ded9; }
+                    .bp-card p { color: #4b5563; }
+                    footer { background: #12372a; }
+                ',
+            ],
+            'kuvuo_olive_sand_landing' => [
+                'key'        => 'kuvuo_olive_sand_landing',
+                'label'      => 'KUVUO Olive & Warm Sand Landing (Audited kuvuo.net/mini-excavator-landing)',
+                'accent'     => '#cc8d3a',
+                'dark'       => '#2f3627',
+                'page_bg'    => '#f6f1e8',
+                'band_bg'    => '#ebe5d7',
+                'font_link'  => 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap',
+                'font_head'  => "'Space Grotesk', 'Manrope', sans-serif",
+                'radius'     => '18px',
+                'hero_img'   => '../_assets/terror-xvii-storm-hero.jpg',
+                'hero_h1'    => 'Flagship Compact Power.<br/><span>Engineered for Tight Sites.</span>',
+                'hero_sub'   => 'Warm editorial showroom built for single-machine launches, complete with real Ecwid SKU variants, live hydraulic telemetry, and direct checkout.',
+                'extra_css'  => '
+                    body { background: linear-gradient(180deg, #fbf7f0 0%, #f5f1e8 42%, #fcfaf6 100%); color: #191919; }
+                    .nav-pill { background: rgba(47, 54, 39, 0.92); border-color: rgba(204, 141, 58, 0.3); }
+                    .brand-mark, .nav-btn, .btn-accent { background: #cc8d3a; color: #ffffff; }
+                    .hero { background: linear-gradient(135deg, #2f3627 0%, #434d37 100%); }
+                    .f-card, .store-card { background: #fffdf8; border-color: rgba(47, 54, 39, 0.12); }
+                    .sec-kicker, .f-cat { color: #5d694c; }
+                    .blueprint-band, footer { background: #2f3627; }
+                ',
+            ],
+            'skidsteers_slate_crimson' => [
+                'key'        => 'skidsteers_slate_crimson',
+                'label'      => 'USA Skid Steers Slate & Crimson (Audited skidsteers.online / skidsteerloaders.org)',
+                'accent'     => '#dc2626',
+                'dark'       => '#0f172a',
+                'page_bg'    => '#ffffff',
+                'band_bg'    => '#f8fafc',
+                'font_link'  => 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap',
+                'font_head'  => "'Space Grotesk', 'Instrument Sans', sans-serif",
+                'radius'     => '16px',
+                'hero_img'   => '../_assets/hero-v900-three-colors.png',
+                'hero_h1'    => 'BUILT FOR REAL WORK.<br/><span>COMMERCIAL LOADERS.</span>',
+                'hero_sub'   => 'Commercial-grade skid steers, compact track loaders, and hydraulic quick-hitch attachments with nationwide 48-state USA delivery.',
+                'extra_css'  => '
+                    body { background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 35%, #ffffff 100%); color: #0f172a; }
+                    .nav-pill { background: rgba(15, 23, 42, 0.94); border-bottom: 2px solid #dc2626; }
+                    .brand-mark, .nav-btn, .btn-accent { background: #dc2626; color: #ffffff; }
+                    .hero { background: linear-gradient(135deg, #020617 0%, #0f172a 100%); }
+                    .sec-kicker, .f-cat { color: #dc2626; }
+                    .blueprint-band, footer { background: #0f172a; }
+                ',
+            ],
             'alpine_white' => [
                 'key'        => 'alpine_white',
                 'label'      => 'Alpine White (Swiss Industrial)',
