@@ -756,55 +756,6 @@
                     </div>
                 </template>
             </div>
-
-            <!-- 4. BOTTOM STEP INSPECTOR & 1-CLICK LAUNCHER DOCK -->
-            <div class="shrink-0 px-4 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs"
-                 style="background:rgba(6,10,20,0.94);">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0" style="background:rgba(6,182,212,0.2);color:#67e8f9;">
-                        <span x-text="selectedNodeIdx !== null ? ('Step ' + activeBlueprint().nodes[selectedNodeIdx].code) : (launching ? 'Starting' : 'Inspector')"></span>
-                    </span>
-                    <span class="text-slate-300 truncate"
-                          x-text="launching
-                            ? 'Launching workflow — water-flow cables active across all 9 steps...'
-                            : (selectedNodeIdx !== null
-                                ? (activeBlueprint().nodes[selectedNodeIdx].title + ': ' + activeBlueprint().nodes[selectedNodeIdx].detail)
-                                : 'Click any step box to inspect details, toggle Runs List ON/OFF top-right, or launch a live build.')"></span>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'website'; startReplay()">
-                        @csrf
-                        <input type="hidden" name="action_type" value="website_build">
-                        <input type="hidden" name="stack" value="framework">
-                        <input type="hidden" name="site_mode" value="ecommerce">
-                        <input type="hidden" name="build_engine" value="gemini_fast">
-                        <button type="submit" style="background:linear-gradient(135deg,#06b6d4,#2563eb);color:#fff;border:0;" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer shadow-sm">⚡ Launch Framework Site</button>
-                    </form>
-                    <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'website'; startReplay()">
-                        @csrf
-                        <input type="hidden" name="action_type" value="website_build">
-                        <input type="hidden" name="stack" value="wordpress">
-                        <input type="hidden" name="site_mode" value="ecommerce">
-                        <input type="hidden" name="build_engine" value="gemini_fast">
-                        <button type="submit" style="background:rgba(59,130,246,0.2);color:#93c5fd;border:1px solid rgba(59,130,246,0.4);" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">🟦 Launch WP + Plugins</button>
-                    </form>
-                    <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'blog'; startReplay()">
-                        @csrf
-                        <input type="hidden" name="action_type" value="blog">
-                        <input type="hidden" name="website_class" value="{{ $contentSchedule['class'] ?? 'Class 1' }}">
-                        <input type="hidden" name="topic" value="What Contractors Should Know Before Buying a Stone Crusher ({{ now()->format('M d H:i') }})">
-                        <input type="hidden" name="website" value="impossiblemachinery.com">
-                        <button type="submit" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">📝 SEO Blog</button>
-                    </form>
-                    <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline" @submit="launching = true; workflowFilter = 'smm'; startReplay()">
-                        @csrf
-                        <input type="hidden" name="action_type" value="smm">
-                        <input type="hidden" name="topic" value="7-Platform Heavy Equipment Promo {{ now()->format('M d H:i') }}">
-                        <input type="hidden" name="model" value="IM-SC400 Stone Crusher">
-                        <button type="submit" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">📣 7-Ch SMM</button>
-                    </form>
-                </div>
-            </div>
         </div>
     </div>
 </div>
