@@ -90,6 +90,41 @@
     }
     html.dark .n8n-seg-btn { color: #cbd5e1; }
     html.dark .n8n-seg-btn.is-active { background: #0f172a; color: #ff7e98; }
+
+    /* Real-time UI animations for live process monitoring */
+    @keyframes im-radar {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes im-radar-amber {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+    @keyframes im-shimmer {
+        0% { background-position: -220px 0; }
+        100% { background-position: 220px 0; }
+    }
+    @keyframes im-flow-dash {
+        to { stroke-dashoffset: -28; }
+    }
+    @keyframes im-rise {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .im-radar-green { animation: im-radar 1.8s infinite; }
+    .im-radar-amber { animation: im-radar-amber 1.4s infinite; }
+    .im-card-enter { animation: im-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .im-bar-shimmer {
+        background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.42) 50%, rgba(255,255,255,0) 100%);
+        background-size: 220px 100%;
+        animation: im-shimmer 1.3s linear infinite;
+    }
+    .im-flow-dash {
+        stroke-dasharray: 7 7;
+        animation: im-flow-dash 1.1s linear infinite;
+    }
 </style>
 
 <div class="n8n-hero">

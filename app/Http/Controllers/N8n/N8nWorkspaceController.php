@@ -239,19 +239,28 @@ class N8nWorkspaceController extends Controller
             'url'            => ['nullable', 'url', 'max:300'],
             'stack'          => ['nullable', 'in:react,wordpress,laravel,html,framework'],
             'design_style'   => ['nullable', 'in:auto,alpine_white,caterpillar_bold,emerald_pro,steel_crimson,carbon_studio'],
+            'site_mode'      => ['nullable', 'in:ecommerce,landing'],
+            'niche'          => ['nullable', 'string', 'max:200'],
+            'ecwid_store_id' => ['nullable', 'string', 'max:32'],
+            'store_script'   => ['nullable', 'string', 'max:8000'],
+            'build_engine'   => ['nullable', 'in:gemini_fast,agy_cli'],
             'use_agy'        => ['nullable', 'boolean'],
         ]);
 
         $actorId = (string) $request->user()->id;
 
         if ($validated['action_type'] === 'website_build') {
-            $agyMode = (string) (AiSetting::getValue('agy_code_engine') ?: 'auto_fallback');
-            $wantsAgy = $request->boolean('use_agy') || $agyMode === 'always_agy';
+            $buildEngine = (string) ($validated['build_engine'] ?? ($request->boolean('use_agy') ? 'agy_cli' : 'gemini_fast'));
+            $wantsAgy = $buildEngine === 'agy_cli';
             $brandInput = trim((string) ($validated['brand_name'] ?? ''));
             $domainInput = trim((string) ($validated['domain'] ?? ''));
             $classInput = trim((string) ($validated['website_class'] ?? '')) ?: 'Class 1';
-            $stackInput = (string) ($validated['stack'] ?? 'framework');
+            $stackInput = (string) ($validated['stack'] ?? 'html');
             $styleInput = (string) ($validated['design_style'] ?? 'auto');
+            $siteModeInput = (string) ($validated['site_mode'] ?? 'ecommerce');
+            $nicheInput = trim((string) ($validated['niche'] ?? ''));
+            $ecwidInput = trim((string) ($validated['ecwid_store_id'] ?? ''));
+            $storeScriptInput = trim((string) ($validated['store_script'] ?? ''));
 
             if ($wantsAgy && app(\App\Services\N8n\AgyCliService::class)->resolveBinary()) {
                 $runningEvent = AiEvent::create([
@@ -265,23 +274,34 @@ class N8nWorkspaceController extends Controller
                 ]);
 
                 \App\Jobs\BuildWebsiteWithAgyJob::dispatch([
-                    'brand_name'    => $brandInput,
-                    'domain'        => $domainInput,
-                    'website_class' => $classInput,
-                    'stack'         => $stackInput,
-                    'design_style'  => $styleInput,
+                    'brand_name'     => $brandInput,
+                    'domain'         => $domainInput,
+                    'website_class'  => $classInput,
+                    'stack'          => $stackInput,
+                    'design_style'   => $styleInput,
+                    'site_mode'      => $siteModeInput,
+                    'niche'          => $nicheInput,
+                    'ecwid_store_id' => $ecwidInput,
+                    'store_script'   => $storeScriptInput,
+                    'build_engine'   => 'agy_cli',
                 ], $actorId, $runningEvent->id);
 
                 return back()->with('success', 'Started Antigravity (agy CLI) ' . strtoupper($stackInput) . ' Website Build! Watch it live in Live Monitor until 100% DONE.');
             }
 
             $built = app(\App\Services\N8n\AiWebsiteBuilderService::class)->buildDailyWebsite([
-                'brand_name'    => $brandInput,
-                'domain'        => $domainInput,
-                'website_class' => $classInput,
-                'stack'         => $stackInput,
-                'design_style'  => $styleInput,
-                'force'         => true,
+                'brand_name'     => $brandInput,
+                'domain'         => $domainInput,
+                'website_class'  => $classInput,
+                'stack'          => $stackInput,
+                'design_style'   => $styleInput,
+                'site_mode'      => $siteModeInput,
+                'niche'          => $nicheInput,
+                'ecwid_store_id' => $ecwidInput,
+                'store_script'   => $storeScriptInput,
+                'build_engine'   => 'gemini_fast',
+                'skip_agy'       => true,
+                'force'          => true,
             ], $actorId);
 
             if (AiSetting::isAutomationEnabled()) {
@@ -289,11 +309,14 @@ class N8nWorkspaceController extends Controller
                     'brand_name'    => $built['brand_name'],
                     'domain'        => $built['domain'],
                     'website_class' => $built['manifest']['website_class'] ?? 'Class 1',
+                    'site_mode'     => $siteModeInput,
                     'stack'         => $stackInput,
                 ], $actorId);
             }
 
-            return back()->with('success', strtoupper($stackInput) . " Website Auto-Built: {$built['brand_name']} ({$built['domain']}) — ready in Websites tab!");
+            $modeLabel = $siteModeInput === 'landing' ? '1-Page Landing Site' : 'Full-Menu E-Commerce Site';
+            $sec = $built['manifest']['build_seconds'] ?? 'fast';
+            return back()->with('success', "⚡ Built {$modeLabel} in {$sec}s: {$built['brand_name']} ({$built['domain']}) — open Websites tab for Live Preview & Shop!");
         }
 
         if (! AiSetting::isAutomationEnabled()) {
@@ -502,9 +525,17 @@ class N8nWorkspaceController extends Controller
                     ->first();
 
                 $previewUrl = null;
+                $shopUrl = null;
+                $downloadUrl = null;
+                $siteMode = null;
                 if ($e->workflow === 'digital-website-auto-builder' && $draft && is_array($draft->payload) && ! empty($draft->payload['slug'])) {
-                    $previewUrl = url('/generated-websites/' . $draft->payload['slug'] . '/index.html');
+                    $previewUrl = $draft->payload['preview_url'] ?? url('/generated-websites/' . $draft->payload['slug'] . '/index.html');
+                    $shopUrl = $draft->payload['shop_url'] ?? null;
+                    $downloadUrl = $draft->payload['download_url'] ?? null;
+                    $siteMode = $draft->payload['site_mode'] ?? 'ecommerce';
                 }
+
+                $stepIndex = $done ? 4 : ($failed ? 3 : ($progress >= 75 ? 3 : ($progress >= 35 ? 2 : 1)));
 
                 $squadKey = match (true) {
                     str_contains((string) $e->workflow, 'blog') => 'blog',
@@ -529,10 +560,16 @@ class N8nWorkspaceController extends Controller
                     'running'       => ! $done && ! $failed,
                     'progress'      => $progress,
                     'stage'         => $stage,
+                    'model'         => $e->model ?: 'gemini-2.5-flash',
+                    'step_index'    => $stepIndex,
+                    'age_seconds'   => $ageSeconds,
                     'qc_passed'     => $e->qc_passed,
                     'latency_ms'    => $e->latency_ms,
                     'tokens'        => (int) ($e->input_tokens ?? 0) + (int) ($e->output_tokens ?? 0),
                     'preview_url'   => $previewUrl,
+                    'shop_url'      => $shopUrl,
+                    'download_url'  => $downloadUrl,
+                    'site_mode'     => $siteMode,
                     'result_url'    => $resultUrl,
                     'doc_url'       => $docUrl,
                     'docx_url'      => $docxUrl,

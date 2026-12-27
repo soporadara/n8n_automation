@@ -123,26 +123,64 @@
             </div>
         </form>
 
-        <!-- Auto-Build Website -->
-        <form x-show="launchTab === 'website_build'" x-cloak method="POST" action="{{ route('n8n.digital.launch') }}" class="space-y-4">
+        <!-- Auto-Build Website (Fast Gemini AI API <30s · Landing Page or Full-Menu E-Commerce + Front Products -> Store Script) -->
+        <form x-show="launchTab === 'website_build'" x-cloak method="POST" action="{{ route('n8n.digital.launch') }}"
+              x-data="{ siteMode: 'ecommerce', buildEngine: 'gemini_fast', showScript: false, submitting: false }"
+              @submit="submitting = true"
+              class="space-y-4">
             @csrf
             <input type="hidden" name="action_type" value="website_build">
+            <input type="hidden" name="site_mode" :value="siteMode">
+            <input type="hidden" name="build_engine" :value="buildEngine">
+
+            <!-- Site Type & Engine Selector Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="siteMode = 'ecommerce'"
+                            :style="siteMode === 'ecommerce' ? 'border:2px solid #ea4b71;background:#fff1f2;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">🛒 Full-Menu E-Commerce</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Home, Shop, Guides, About, Contact + Front Products → "See More" Store</div>
+                    </button>
+                    <button type="button" @click="siteMode = 'landing'"
+                            :style="siteMode === 'landing' ? 'border:2px solid #ea4b71;background:#fff1f2;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">🎯 1-Page Landing Site</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Fast conversion page + Front Products → Inline Store Script</div>
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" @click="buildEngine = 'gemini_fast'"
+                            :style="buildEngine === 'gemini_fast' ? 'border:2px solid #059669;background:#ecfdf5;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">⚡ Fast Gemini AI API</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Builds complete site in ~10–30s (well under 10 min)</div>
+                    </button>
+                    <button type="button" @click="buildEngine = 'agy_cli'"
+                            :style="buildEngine === 'agy_cli' ? 'border:2px solid #2563eb;background:#eff6ff;' : 'border:1px solid #e2e8f0;background:#fff;'"
+                            class="rounded-xl p-3 text-left transition cursor-pointer">
+                        <div class="text-xs font-extrabold text-slate-900">🤖 Antigravity agy CLI</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">From-scratch bespoke coding (~2–5 min in Live Monitor)</div>
+                    </button>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <div class="md:col-span-3">
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Brand Name</label>
-                    <input type="text" name="brand_name" required placeholder="HeavyEquipmentUSA" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
+                    <input type="text" name="brand_name" required placeholder="ImpossibleMachinery" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
                 </div>
                 <div class="md:col-span-3">
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Domain</label>
-                    <input type="text" name="domain" required placeholder="heavyequipmentusa.com" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
+                    <input type="text" name="domain" required placeholder="impossiblemachinery.com" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Platform</label>
                     <select name="stack" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs">
-                        <option value="react">React + Vite (Real App)</option>
-                        <option value="wordpress">WordPress Theme (.zip)</option>
-                        <option value="laravel">Laravel Blade Project</option>
                         <option value="html">Multi-Page HTML/CSS/JS</option>
+                        <option value="wordpress">WordPress Theme (.zip)</option>
+                        <option value="react">React + Vite App</option>
+                        <option value="laravel">Laravel Blade Project</option>
                     </select>
                 </div>
                 <div class="md:col-span-2">
@@ -154,25 +192,48 @@
                     </select>
                 </div>
                 <div class="md:col-span-2">
-                    <button type="submit" class="n8n-btn-primary w-full justify-center py-2.5">Build Site</button>
+                    <button type="submit" :disabled="submitting" class="n8n-btn-primary w-full justify-center py-2.5">
+                        <span x-show="!submitting">⚡ Build Site</span>
+                        <span x-show="submitting" x-cloak>Building...</span>
+                    </button>
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                    <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Design Style:</label>
-                    <select name="design_style" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs">
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                <div class="md:col-span-4">
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Machinery Niche / Focus</label>
+                    <input type="text" name="niche" placeholder="e.g. Stone Crushers, Mini Excavators & Skid Steers" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                </div>
+                <div class="md:col-span-4">
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Design Style Archetype</label>
+                    <select name="design_style" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
                         <option value="auto">Auto (Unique Every Time)</option>
-                        <option value="alpine_white">Alpine White (Swiss Clean)</option>
+                        <option value="alpine_white">Alpine White (Swiss Industrial)</option>
                         <option value="caterpillar_bold">Heavy Duty Orange (Construction)</option>
-                        <option value="emerald_pro">Editorial Stone &amp; Forest (Serif)</option>
+                        <option value="emerald_pro">Editorial Stone &amp; Forest (Direct)</option>
                         <option value="steel_crimson">American Steel &amp; Crimson (Split)</option>
                         <option value="carbon_studio">Carbon Studio &amp; Gold (Dark)</option>
                     </select>
                 </div>
-                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
-                    <input type="checkbox" name="use_agy" value="1" checked class="rounded border-slate-300">
-                    Use Antigravity (`agy` CLI) for bespoke AI coding
-                </label>
+                <div class="md:col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ecwid Store ID</label>
+                    <input type="text" name="ecwid_store_id" value="80100025" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                </div>
+                <div class="md:col-span-2 pt-4">
+                    <button type="button" @click="showScript = !showScript" class="n8n-btn-secondary w-full justify-center text-[11px]">
+                        <span x-text="showScript ? 'Hide Store Script' : '+ Custom Store Script'"></span>
+                    </button>
+                </div>
+            </div>
+
+            <div x-show="showScript" x-cloak class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3">
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Custom Store Embed Script (used when visitors click "See More" on front products)</label>
+                <textarea name="store_script" rows="3" placeholder="Optional: paste your custom Ecwid / store embed <div id=...> + <script> snippet here. Leave blank to auto-use clean-URL Ecwid store script above." class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono"></textarea>
+            </div>
+
+            <div x-show="submitting" x-cloak class="px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-bold im-card-enter" style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;">
+                <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                <span>Building your website with AI copy, front-page 5-photo products, "See More" store integration &amp; ZIP package...</span>
             </div>
         </form>
 
@@ -286,19 +347,22 @@
         <div class="n8n-card p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Auto-Built Websites</h2>
-                <div class="text-xs text-slate-500 mt-0.5">Daily 07:30 AM · Last build: {{ $websiteFactoryLastDate ?: 'Ready' }}</div>
+                <div class="text-xs text-slate-500 mt-0.5">Daily 19:00 (Asia/Phnom_Penh) · Last build: {{ $websiteFactoryLastDate ?: 'Ready' }}</div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline">
                     @csrf
                     <input type="hidden" name="action_type" value="website_build">
-                    <button type="submit" class="n8n-btn-primary text-xs">Build Website Now</button>
+                    <input type="hidden" name="site_mode" value="ecommerce">
+                    <input type="hidden" name="build_engine" value="gemini_fast">
+                    <button type="submit" class="n8n-btn-primary text-xs">⚡ Build E-Commerce (&lt;30s)</button>
                 </form>
                 <form method="POST" action="{{ route('n8n.digital.launch') }}" class="inline">
                     @csrf
                     <input type="hidden" name="action_type" value="website_build">
-                    <input type="hidden" name="use_agy" value="1">
-                    <button type="submit" class="n8n-btn-secondary text-xs">Build with agy CLI</button>
+                    <input type="hidden" name="site_mode" value="landing">
+                    <input type="hidden" name="build_engine" value="gemini_fast">
+                    <button type="submit" class="n8n-btn-secondary text-xs">🎯 Build Landing Page</button>
                 </form>
             </div>
         </div>
@@ -306,28 +370,35 @@
         @if(!empty($generatedWebsites))
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach($generatedWebsites as $site)
-                    <div class="n8n-card p-5 flex flex-col justify-between gap-4">
+                    <div class="n8n-card p-5 flex flex-col justify-between gap-4 im-card-enter">
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2">
-                                <div class="flex items-center gap-1.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
                                     <span style="background:#f1f5f9;color:#334155;" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase">{{ $site['website_class'] ?? 'Class 1' }}</span>
-                                    <span style="background:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#eff6ff' : '#f5f3ff' }};color:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#1d4ed8' : '#6d28d9' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ strtoupper($site['stack'] ?? 'framework') }}</span>
+                                    <span style="background:{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? '#fef3c7' : '#ecfdf5' }};color:{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? '#b45309' : '#047857' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ ($site['site_mode'] ?? 'ecommerce') === 'landing' ? 'Landing' : 'Full E-Com' }}</span>
+                                    <span style="background:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#eff6ff' : '#f5f3ff' }};color:{{ ($site['stack'] ?? 'framework') === 'wordpress' ? '#1d4ed8' : '#6d28d9' }};" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">{{ strtoupper($site['stack'] ?? 'html') }}</span>
                                 </div>
-                                <span class="text-[11px] font-semibold text-emerald-600">Ecwid #{{ $site['ecwid_store_id'] ?? '80100025' }}</span>
+                                <span class="text-[11px] font-semibold text-emerald-600">{{ isset($site['build_seconds']) ? '⚡ ' . $site['build_seconds'] . 's' : ('Ecwid #' . ($site['ecwid_store_id'] ?? '80100025')) }}</span>
                             </div>
                             <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{{ $site['brand_name'] ?? $site['slug'] }}</h3>
                             <div class="text-xs font-mono text-slate-500 mt-0.5">{{ $site['domain'] ?? '' }}</div>
                             <div class="text-[11px] text-slate-400 mt-2">
-                                {{ $site['products_count'] ?? 4 }} Products · {{ $site['images_per_product'] ?? 5 }} Photos each · {{ isset($site['built_at']) ? \Carbon\Carbon::parse($site['built_at'])->diffForHumans() : 'just now' }}
+                                {{ $site['products_count'] ?? 4 }} Front Products · {{ $site['images_per_product'] ?? 5 }} Photos each · {{ isset($site['built_at']) ? \Carbon\Carbon::parse($site['built_at'])->diffForHumans() : 'just now' }}
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <a href="{{ url('/generated-websites/' . ($site['slug'] ?? '') . '/' . ltrim((string) ($site['entry_file'] ?? 'index.html'), '/')) }}" target="_blank" rel="noopener"
                                class="n8n-btn-secondary flex-1 justify-center text-xs" style="text-decoration:none;">
                                 Live Preview ↗
                             </a>
+                            @if(($site['site_mode'] ?? '') === 'ecommerce' && !empty($site['shop_url']))
+                                <a href="{{ $site['shop_url'] }}" target="_blank" rel="noopener"
+                                   class="n8n-btn-secondary text-xs" style="text-decoration:none;color:#2563eb;">
+                                    Shop ↗
+                                </a>
+                            @endif
                             @if(!empty($site['download_url']))
-                                <a href="{{ $site['download_url'] }}" class="n8n-btn-primary text-xs" style="text-decoration:none;">⬇ Download .zip</a>
+                                <a href="{{ $site['download_url'] }}" class="n8n-btn-primary text-xs" style="text-decoration:none;">⬇ .zip</a>
                             @endif
                         </div>
                     </div>
@@ -346,9 +417,9 @@
             <div>
                 <div class="flex items-center justify-between mb-2">
                     <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Daily Website Factory</h3>
-                    <span style="background:#ecfdf5;color:#047857;" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold">Active · 07:30 AM</span>
+                    <span style="background:#ecfdf5;color:#047857;" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold">Active · 19:00 ICT</span>
                 </div>
-                <p class="text-xs text-slate-500">Builds 1 e-commerce website every morning at 07:30 AM (Phnom Penh) with 5-photo front products and clean-URL Ecwid store.</p>
+                <p class="text-xs text-slate-500">Builds 1 e-commerce website every evening at 19:00 (7:00 PM Asia/Phnom_Penh) with 5-photo front products and clean-URL Ecwid store.</p>
             </div>
             <div class="text-xs text-slate-500 pt-3 border-t border-slate-100 dark:border-slate-800">
                 Last auto-build: <strong class="text-slate-800 dark:text-white">{{ $websiteFactoryLastDate ?: 'Pending' }}</strong>

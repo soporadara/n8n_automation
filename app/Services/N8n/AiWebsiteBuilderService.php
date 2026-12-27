@@ -13,6 +13,7 @@ use App\Models\Card;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class AiWebsiteBuilderService
@@ -42,6 +43,13 @@ class AiWebsiteBuilderService
         $domain = trim((string) ($options['domain'] ?? ''));
         $websiteClass = trim((string) ($options['website_class'] ?? '')) ?: 'Class 1';
         $ecwidStoreId = preg_replace('/[^0-9]/', '', (string) ($options['ecwid_store_id'] ?? '')) ?: self::DEFAULT_ECWID_STORE_ID;
+        $siteMode = strtolower(trim((string) ($options['site_mode'] ?? 'ecommerce')));
+        if (! in_array($siteMode, ['ecommerce', 'landing'], true)) {
+            $siteMode = 'ecommerce';
+        }
+        $nicheHint = trim((string) ($options['niche'] ?? ''));
+        $customStoreScript = trim((string) ($options['store_script'] ?? ''));
+        $buildEngine = strtolower(trim((string) ($options['build_engine'] ?? 'gemini_fast')));
 
         $styleKey = strtolower(trim((string) ($options['design_style'] ?? 'auto')));
         $archetypes = $this->designArchetypes();
@@ -86,17 +94,19 @@ class AiWebsiteBuilderService
 
         $products = $this->resolveFrontProducts($ecwidStoreId);
 
-        // REAL FROM-SCRATCH BUILD via Antigravity `agy` CLI in an EMPTY directory (zero recycled template!)
-        $codeEngine = 'kiuq-fallback-' . $stack;
+        // Fast AI Engine: use Antigravity agy CLI only when explicitly requested (build_engine=agy_cli or use_agy=true);
+        // otherwise run Fast Gemini AI API copy + full multi-page / landing builder (<30 seconds per website!)
+        $codeEngine = 'gemini-fast-' . $stack;
         $agySummary = null;
         $entryFile = 'index.html';
         $filesCreated = [];
         $downloadUrl = null;
+        $aiCopy = null;
 
-        $agyMode = (string) (AiSetting::getValue('agy_code_engine') ?: 'always_agy');
+        $agyMode = (string) (AiSetting::getValue('agy_code_engine') ?: 'auto_fallback');
         $shouldRunAgy = ! app()->runningUnitTests()
             && empty($options['skip_agy'])
-            && ((! empty($options['use_agy']) && $agyMode !== 'gemini_only') || $agyMode === 'always_agy');
+            && ($buildEngine === 'agy_cli' || (! empty($options['use_agy']) && $buildEngine !== 'gemini_fast' && $agyMode !== 'gemini_only'));
 
         $builtFromScratch = false;
         if ($shouldRunAgy) {
@@ -107,7 +117,7 @@ class AiWebsiteBuilderService
                 'website_class'  => $websiteClass,
                 'ecwid_store_id' => $ecwidStoreId,
                 'stack'          => $stack,
-                'style_hint'     => $theme['label'] . ' (primary accent ' . $accent . ') — create a completely original layout & visual hierarchy',
+                'style_hint'     => $theme['label'] . ' (' . $siteMode . ', primary accent ' . $accent . ') — create a completely original layout & visual hierarchy',
             ]);
             if (! empty($agyRes['ok'])) {
                 $builtFromScratch = true;
@@ -118,11 +128,20 @@ class AiWebsiteBuilderService
             }
         }
 
-        // Fallback only when agy CLI is disabled / running unit tests / unavailable
+        // Fast Gemini API Builder (completes bespoke Landing Page or Full-Menu E-Commerce site in ~5-20s)
         if (! $builtFromScratch) {
-            $indexHtml = $this->renderSiteHtml($brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $products, $stack, $theme);
+            $aiCopy = $this->generateAiSiteCopy($brandName, $domain, $websiteClass, $siteMode, $nicheHint, $products);
+            $codeEngine = ($aiCopy['ai_powered'] ?? false) ? ('gemini-' . ($aiCopy['model'] ?? '2.5-flash') . '-' . $stack) : ('kiuq-fast-' . $stack);
+
+            $indexHtml = $this->renderSiteHtml($brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $products, $stack, $theme, $siteMode, $customStoreScript, $aiCopy);
             File::put($outDir . '/index.html', $indexHtml);
             File::put($outDir . '/.htaccess', $this->renderHtaccess());
+
+            // For Full-Menu E-Commerce mode, generate real multi-page files (shop.html, about.html, blog.html, contact.html)
+            if ($siteMode === 'ecommerce') {
+                $this->writeEcommerceSubpages($outDir, $brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $theme, $products, $customStoreScript, $aiCopy);
+            }
+
             if ($stack === 'wordpress') {
                 $this->writeWordPressThemePackage($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $indexHtml);
             } else {
@@ -138,14 +157,19 @@ class AiWebsiteBuilderService
         }
 
         $previewUrl = url('/generated-websites/' . $slug . '/' . ltrim($entryFile, '/'));
+        $shopUrl = $siteMode === 'ecommerce' && File::exists($outDir . '/shop.html')
+            ? url('/generated-websites/' . $slug . '/shop.html')
+            : $previewUrl . '#ecwid-store';
         $manifest = [
             'slug'               => $slug,
             'brand_name'         => $brandName,
             'domain'             => $domain,
             'website_class'      => $websiteClass,
+            'site_mode'          => $siteMode,
             'stack'              => $stack,
             'design_style'       => $builtFromScratch ? ('Bespoke ' . strtoupper($stack) . ' by agy CLI') : $theme['label'],
             'ecwid_store_id'     => $ecwidStoreId,
+            'has_custom_script'  => $customStoreScript !== '',
             'clean_urls'         => true,
             'code_engine'        => $codeEngine,
             'files_count'        => count($filesCreated),
@@ -155,9 +179,11 @@ class AiWebsiteBuilderService
             'images_per_product' => 5,
             'entry_file'         => $entryFile,
             'preview_url'        => $previewUrl,
+            'shop_url'           => $shopUrl,
             'download_url'       => $downloadUrl,
+            'build_seconds'      => round(microtime(true) - $startedAt, 1),
             'built_at'           => now('Asia/Phnom_Penh')->toIso8601String(),
-            'schedule'           => 'Daily 07:30 AM (Asia/Phnom_Penh)',
+            'schedule'           => 'Daily 19:00 (Asia/Phnom_Penh)',
         ];
         File::put($outDir . '/manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
@@ -596,7 +622,164 @@ PHP);
         ];
     }
 
-    private function renderSiteHtml(string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $products, string $stack = 'framework', ?array $theme = null): string
+    /**
+     * Fast Gemini AI API copy & page-content generator (~5-15s per website).
+     * Produces contractor-focused, hype-free hero copy, buying guides, FAQs, and About content.
+     */
+    private function generateAiSiteCopy(string $brand, string $domain, string $cls, string $siteMode, string $nicheHint, array $products): array
+    {
+        $apiKey = trim((string) env('GEMINI_API_KEY', ''));
+        $model = trim((string) env('GEMINI_TEXT_MODEL', 'gemini-2.5-flash')) ?: 'gemini-2.5-flash';
+        if ($apiKey === '' || app()->runningUnitTests()) {
+            return ['ai_powered' => false, 'model' => 'template'];
+        }
+
+        $modelsList = implode(', ', array_map(fn ($p) => ($p['name'] ?? '') . ' (' . ($p['model'] ?? '') . ')', $products));
+        $prompt = "You are a Senior Heavy Equipment Web Copywriter for {$brand} ({$domain}, {$cls}).\n"
+            . "Site Mode: {$siteMode} (niche focus: " . ($nicheHint !== '' ? $nicheHint : 'Commercial compact excavators, skid steers, wheel loaders, stone crushers & forklifts') . ").\n"
+            . "Front-page products: {$modelsList}.\n"
+            . "Tone: Practical, safety-aware, contractor-focused, zero marketing hype.\n"
+            . "Return ONLY valid JSON with keys:\n"
+            . "{ hero_tag (max 45 chars), hero_headline (plain text max 60 chars), hero_sub (max 170 chars), about_headline, about_paragraphs (array of 2 concise strings), guides (array of 3 objects: {tag, title, summary}), faqs (array of 4 objects: {q, a}) }.";
+
+        try {
+            $resp = Http::timeout(22)
+                ->withHeaders(['x-goog-api-key' => $apiKey, 'Content-Type' => 'application/json'])
+                ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                    'contents'         => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                    'generationConfig' => ['responseMimeType' => 'application/json', 'maxOutputTokens' => 1400],
+                ]);
+
+            if ($resp->ok()) {
+                $text = (string) ($resp->json('candidates.0.content.parts.0.text') ?? '');
+                $text = trim(preg_replace('/^```json|```$/m', '', $text) ?? '');
+                $decoded = json_decode($text, true);
+                if (is_array($decoded) && ! empty($decoded['hero_headline'])) {
+                    $decoded['ai_powered'] = true;
+                    $decoded['model'] = $model;
+                    return $decoded;
+                }
+            }
+        } catch (\Throwable) {
+            // Fast silent fallback to flagship defaults
+        }
+
+        return ['ai_powered' => false, 'model' => 'template'];
+    }
+
+    /**
+     * Generate Full-Menu E-Commerce sub-pages (shop.html, about.html, blog.html, contact.html)
+     * so every top navigation menu link opens a real, cohesive page and "See More" routes straight into the store script.
+     */
+    private function writeEcommerceSubpages(string $outDir, string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $theme, array $products, string $customStoreScript, array $aiCopy): void
+    {
+        $brandEsc = e($brand);
+        $domainEsc = e($domain);
+        $fontLink = $theme['font_link'];
+        $fontHead = $theme['font_head'];
+        $pageBg = $theme['page_bg'];
+        $bandBg = $theme['band_bg'];
+
+        $storeEmbed = $customStoreScript !== ''
+            ? $customStoreScript
+            : "<div id=\"my-store-{$storeId}\"></div>\n<script>window.ec=window.ec||{};window.ec.config=window.ec.config||{};window.ec.config.storefrontUrls={cleanUrls:true};window.ecwid_script_defer=true;window.ecwid_dynamic_widgets=true;</script>\n<script data-cfasync=\"false\" src=\"https://app.ecwid.com/script.js?{$storeId}&data_platform=code\" charset=\"utf-8\" async></script>\n<script type=\"text/javascript\">window.xProductBrowser && xProductBrowser(\"categoriesPerRow=3\",\"views=grid(20,3) list(60) table(60)\",\"categoryView=grid\",\"searchView=list\",\"id=my-store-{$storeId}\");</script>";
+
+        $shell = function (string $active, string $pageTitle, string $bodyHtml) use ($brandEsc, $domainEsc, $cls, $accent, $dark, $fontLink, $fontHead, $pageBg, $bandBg): string {
+            $navItems = [
+                'home'    => ['index.html', 'Home'],
+                'shop'    => ['shop.html', 'All Equipment'],
+                'blog'    => ['blog.html', 'Buying Guides'],
+                'about'   => ['about.html', 'About Us'],
+                'contact' => ['contact.html', 'Contact & Quote'],
+            ];
+            $links = '';
+            foreach ($navItems as $k => [$href, $label]) {
+                $style = $active === $k ? "color:{$accent};font-weight:800;" : 'color:#cbd5e1;';
+                $links .= "<a href=\"{$href}\" style=\"text-decoration:none;font-size:13.5px;font-weight:600;{$style}\">{$label}</a>";
+            }
+            return <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{$pageTitle} — {$brandEsc}</title>
+<link href="{$fontLink}" rel="stylesheet" />
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:{$pageBg};color:#0f172a;line-height:1.6}
+  h1,h2,h3{font-family:{$fontHead};letter-spacing:-0.02em}
+  header{position:sticky;top:0;z-index:40;background:{$dark};border-bottom:3px solid {$accent};padding:14px 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+  .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:16px}
+  .mark{width:34px;height:34px;border-radius:10px;background:{$accent};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:12px}
+  nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+  .cta{background:{$accent};color:#fff;text-decoration:none;padding:9px 18px;border-radius:10px;font-weight:700;font-size:13px}
+  .wrap{max-width:1240px;margin:0 auto;padding:48px 24px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:28px;box-shadow:0 8px 24px -10px rgba(15,23,42,.08)}
+  footer{background:{$dark};color:#94a3b8;padding:34px 24px;margin-top:56px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" class="brand"><span class="mark">IM</span><span>{$brandEsc}</span></a>
+  <nav>{$links}<a href="shop.html" class="cta">Shop Store →</a></nav>
+</header>
+<main class="wrap">{$bodyHtml}</main>
+<footer><div style="max-width:1240px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;"><span>© 2026 {$brandEsc} ({$domainEsc})</span><span>{$cls} · Full-Menu E-Commerce Storefront</span></div></footer>
+</body>
+</html>
+HTML;
+        };
+
+        // 1. shop.html — Dedicated Live Store Script Page (target of "See More" buttons!)
+        $shopBody = "<div style=\"margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;\">"
+            . "<div><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Live Equipment Catalog</div><h1 style=\"font-size:34px;margin-top:4px;\">Shop All Machinery &amp; Attachments</h1><p style=\"color:#475569;margin-top:6px;\">Clean-URL storefront powered by your embedded store script. Filter by model, specs, or attachments.</p></div>"
+            . "<a href=\"index.html#fleet\" style=\"color:{$accent};font-weight:700;text-decoration:none;font-size:13px;\">← Back to Featured Front Models</a></div>"
+            . "<div class=\"card\">{$storeEmbed}</div>"
+            . "<script>const q=new URLSearchParams(location.search).get('q');if(q){window.addEventListener('load',()=>{if(window.Ecwid&&Ecwid.openPage){try{Ecwid.openPage('search',{keywords:q});}catch(e){}}});}</script>";
+        File::put($outDir . '/shop.html', $shell('shop', 'All Equipment Store', $shopBody));
+
+        // 2. blog.html — Contractor Buying Guides
+        $guides = is_array($aiCopy['guides'] ?? null) && count($aiCopy['guides']) >= 2 ? $aiCopy['guides'] : [
+            ['tag' => 'Buying Guide', 'title' => 'What Contractors Should Know Before Buying Compact Machinery', 'summary' => 'Practical sizing checkpoints, hydraulic flow matching, transport trailer weights, and daily maintenance intervals.'],
+            ['tag' => 'Safety & QC', 'title' => 'Pre-Delivery Inspection & Jobsite Safety Checklist', 'summary' => 'Verify ROPS/FOPS guards, hydraulic quick-coupler locks, fluid levels, and operator PPE before every shift.'],
+            ['tag' => 'Fleet ROI', 'title' => 'Direct-Purchase Equipment vs Dealership Rentals', 'summary' => 'Calculate real payback across residential grading, trenching, aggregate crushing, and material handling jobs.'],
+        ];
+        $guideCards = '';
+        foreach ($guides as $g) {
+            $guideCards .= "<article class=\"card\"><div style=\"font-size:11px;font-weight:800;text-transform:uppercase;color:{$accent};\">" . e((string) ($g['tag'] ?? 'Guide')) . "</div>"
+                . "<h2 style=\"font-size:20px;margin:8px 0 10px;\">" . e((string) ($g['title'] ?? '')) . "</h2>"
+                . "<p style=\"color:#475569;font-size:14px;\">" . e((string) ($g['summary'] ?? '')) . "</p>"
+                . "<div style=\"margin-top:16px;\"><a href=\"shop.html\" style=\"color:{$accent};font-weight:700;text-decoration:none;font-size:13px;\">Browse Related Machines →</a></div></article>";
+        }
+        $blogBody = "<div style=\"margin-bottom:28px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Contractor Knowledge Hub</div><h1 style=\"font-size:34px;margin-top:4px;\">Buying Guides &amp; Field Operations</h1></div>"
+            . "<div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;\">{$guideCards}</div>";
+        File::put($outDir . '/blog.html', $shell('blog', 'Buying Guides', $blogBody));
+
+        // 3. about.html
+        $aboutTitle = e((string) ($aiCopy['about_headline'] ?? "Built for Working Contractors Nationwide"));
+        $aboutParas = is_array($aiCopy['about_paragraphs'] ?? null) ? $aiCopy['about_paragraphs'] : [
+            "{$brand} supplies commercial-grade compact excavators, skid steers, wheel loaders, stone crushers, and forklifts directly from inspected US warehouses.",
+            "Every unit completes a pre-shipment hydraulic, electrical, and cold-start checklist before insured flatbed or liftgate delivery.",
+        ];
+        $aboutBody = "<div class=\"card\" style=\"max-width:860px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">About {$brandEsc}</div><h1 style=\"font-size:34px;margin:6px 0 16px;\">{$aboutTitle}</h1>"
+            . implode('', array_map(fn ($p) => "<p style=\"color:#334155;font-size:15px;margin-bottom:14px;\">" . e((string) $p) . "</p>", $aboutParas))
+            . "<div style=\"margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;\"><a href=\"shop.html\" class=\"cta\">Explore Live Catalog →</a><a href=\"contact.html\" style=\"padding:9px 18px;border:1px solid #cbd5e1;border-radius:10px;text-decoration:none;color:#0f172a;font-weight:700;font-size:13px;\">Request Freight Quote</a></div></div>";
+        File::put($outDir . '/about.html', $shell('about', 'About Us', $aboutBody));
+
+        // 4. contact.html
+        $contactBody = "<div class=\"card\" style=\"max-width:760px;\"><div style=\"font-size:12px;font-weight:800;text-transform:uppercase;color:{$accent};\">Direct Sales &amp; Freight Support</div><h1 style=\"font-size:32px;margin:6px 0 10px;\">Request a Machine &amp; Freight Quote</h1><p style=\"color:#475569;margin-bottom:20px;\">Tell us the machine SKU, attachments, and delivery ZIP code for an exact dock or liftgate freight quote.</p>"
+            . "<form onsubmit=\"event.preventDefault();this.reset();document.getElementById('q-ok').style.display='block';\" style=\"display:grid;gap:14px;\">"
+            . "<input required placeholder=\"Your Name / Company\" style=\"padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;\" />"
+            . "<input required type=\"email\" placeholder=\"Work Email\" style=\"padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;\" />"
+            . "<input placeholder=\"Model SKU & Delivery ZIP Code\" style=\"padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;\" />"
+            . "<textarea rows=\"4\" placeholder=\"Project details, attachments needed, or loading dock availability...\" style=\"padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;\"></textarea>"
+            . "<button type=\"submit\" class=\"cta\" style=\"border:none;cursor:pointer;justify-self:start;padding:12px 24px;\">Send Quote Request →</button>"
+            . "<div id=\"q-ok\" style=\"display:none;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:700;\">✓ Quote request captured! Connect this form to your live backend endpoint on deploy.</div>"
+            . "</form></div>";
+        File::put($outDir . '/contact.html', $shell('contact', 'Contact & Quote', $contactBody));
+    }
+
+    private function renderSiteHtml(string $brand, string $domain, string $cls, string $storeId, string $accent, string $dark, array $products, string $stack = 'framework', ?array $theme = null, string $siteMode = 'ecommerce', string $customStoreScript = '', ?array $aiCopy = null): string
     {
         $theme = $theme ?: $this->designArchetypes()['carbon_studio'];
         $brandEsc = e($brand);
@@ -608,9 +791,19 @@ PHP);
         $pageBg = $theme['page_bg'];
         $bandBg = $theme['band_bg'];
         $heroImg = $theme['hero_img'];
-        $heroH1 = $theme['hero_h1'];
-        $heroSub = $theme['hero_sub'];
+        $heroH1 = ! empty($aiCopy['hero_headline']) ? e((string) $aiCopy['hero_headline']) : $theme['hero_h1'];
+        $heroSub = ! empty($aiCopy['hero_sub']) ? e((string) $aiCopy['hero_sub']) : $theme['hero_sub'];
         $extraCss = $theme['extra_css'];
+        $seeMoreTarget = $siteMode === 'ecommerce' ? 'shop.html' : '#ecwid-store';
+        $navLinksHtml = $siteMode === 'ecommerce'
+            ? '<a href="index.html">Home</a><a href="#fleet">Featured Fleet</a><a href="shop.html">All Equipment</a><a href="blog.html">Buying Guides</a><a href="about.html">About</a><a href="contact.html">Contact</a>'
+            : '<a href="#configurator">Color Studio</a><a href="#engineering">Engineering</a><a href="#fleet">Fleet</a><a href="#guides">Guides &amp; FAQ</a><a href="#ecwid-store">Live Store</a>';
+        $navCtaHref = $siteMode === 'ecommerce' ? 'shop.html' : '#ecwid-store';
+        $navCtaLabel = $siteMode === 'ecommerce' ? 'Shop All Equipment →' : 'See Store &amp; Pricing →';
+        $heroTagText = ! empty($aiCopy['hero_tag']) ? e((string) $aiCopy['hero_tag']) : 'USA Warehouse Stock · 48-State Freight · 1-Year Warranty';
+        $storeWidgetHtml = $customStoreScript !== ''
+            ? $customStoreScript
+            : "<div id=\"my-store-{$storeId}\"></div>\n                <script type=\"text/javascript\">\n                    window.xProductBrowser && xProductBrowser(\"categoriesPerRow=3\",\"views=grid(20,3) list(60) table(60)\",\"categoryView=grid\",\"searchView=list\",\"id=my-store-{$storeId}\");\n                </script>";
 
         return <<<HTML
 <!DOCTYPE html>
@@ -785,12 +978,9 @@ PHP);
                 <span class="brand-name">{$brandEsc}</span>
             </a>
             <nav class="nav-links">
-                <a href="#configurator">Color Studio</a>
-                <a href="#engineering">Engineering</a>
-                <a href="#fleet">Fleet</a>
-                <a href="#ecwid-store">Live Store</a>
+                {$navLinksHtml}
             </nav>
-            <a href="#ecwid-store" class="nav-btn">Shop Store →</a>
+            <a href="{$navCtaHref}" class="nav-btn">{$navCtaLabel}</a>
         </header>
     </div>
 
@@ -800,7 +990,7 @@ PHP);
         <div class="hero-glow"></div>
         <div class="hero-inner">
             <div>
-                <div class="hero-tag"><i></i> USA Warehouse Stock · 48-State Freight · 1-Year Warranty</div>
+                <div class="hero-tag"><i></i> {$heroTagText}</div>
                 <h1>{$heroH1}</h1>
                 <p class="hero-sub">{$heroSub}</p>
                 <div class="hero-ctas">
@@ -997,10 +1187,7 @@ PHP);
                     </div>
                     <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">● Clean URLs Active</span>
                 </div>
-                <div id="my-store-{$storeId}"></div>
-                <script type="text/javascript">
-                    window.xProductBrowser && xProductBrowser("categoriesPerRow=3","views=grid(20,3) list(60) table(60)","categoryView=grid","searchView=list","id=my-store-{$storeId}");
-                </script>
+                {$storeWidgetHtml}
             </div>
         </div>
     </section>
@@ -1115,9 +1302,15 @@ PHP);
         window.selectPin = function(id) { activePin = id; renderBp(); };
         renderBp();
 
-        // 3. Studio Fleet Cards + Quick-Inspect Modal + Ecwid Jump
+        // 3. Studio Fleet Cards + Quick-Inspect Modal + "See More" -> Store Script Jump
+        const SITE_MODE = '{$siteMode}';
+        const SEE_MORE_TARGET = '{$seeMoreTarget}';
         function openInEcwid(product) {
             closeInspect();
+            if (SITE_MODE === 'ecommerce' && SEE_MORE_TARGET === 'shop.html') {
+                window.location.href = 'shop.html?q=' + encodeURIComponent(product.model || product.name);
+                return;
+            }
             const storeEl = document.getElementById('ecwid-store');
             if (storeEl) storeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
@@ -1168,13 +1361,19 @@ PHP);
                     <div class="f-specs">\${specsHtml}</div>
                     <div class="f-actions">
                         <button type="button" class="f-btn-sec" onclick="openInspect(\${idx})">Quick Inspect</button>
-                        <button type="button" class="f-btn-pri" data-buy="\${idx}">Buy in Store →</button>
+                        <button type="button" class="f-btn-pri" data-buy="\${idx}">See More →</button>
                     </div>
                 </div>
             `;
             card.querySelector('[data-buy]').addEventListener('click', () => openInEcwid(p));
             grid.appendChild(card);
         });
+        if (grid && grid.parentElement) {
+            const moreBar = document.createElement('div');
+            moreBar.style.cssText = 'text-align:center;margin-top:32px;';
+            moreBar.innerHTML = `<a href="\${SEE_MORE_TARGET}" class="btn-accent" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;padding:14px 28px;border-radius:14px;font-weight:800;">See More Products in Full Store →</a>`;
+            grid.parentElement.appendChild(moreBar);
+        }
 
         window.selectThumb = function(mainId, el, src) {
             const main = document.getElementById(mainId);
