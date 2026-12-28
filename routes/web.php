@@ -85,10 +85,42 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.stats.view|digital.content.approve|admin.ai.configure')
             ->name('digital.content-schedule');
 
-        // Central File Manager Hub (All Websites / framework / wordpress / web1, web2...) + Editable Table + Full ZIPs
+        // Central File Manager Hub (All Websites / framework / wordpress / web1, web2...) + Full OS FS Operations
         Route::get('/file-manager', [N8nWorkspaceController::class, 'fileManagerHub'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
             ->name('file-manager');
+
+        Route::get('/file-manager/fs/tree', [N8nWorkspaceController::class, 'fileManagerTree'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')
+            ->name('file-manager.fs.tree');
+
+        Route::post('/file-manager/fs/mkdir', [N8nWorkspaceController::class, 'fileManagerMkdir'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.mkdir');
+
+        Route::post('/file-manager/fs/create-file', [N8nWorkspaceController::class, 'fileManagerCreateFile'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.create-file');
+
+        Route::post('/file-manager/fs/rename', [N8nWorkspaceController::class, 'fileManagerRename'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.rename');
+
+        Route::post('/file-manager/fs/copy', [N8nWorkspaceController::class, 'fileManagerCopy'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.copy');
+
+        Route::post('/file-manager/fs/move', [N8nWorkspaceController::class, 'fileManagerMove'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.move');
+
+        Route::post('/file-manager/fs/delete', [N8nWorkspaceController::class, 'fileManagerDelete'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.delete');
+
+        Route::post('/file-manager/fs/upload', [N8nWorkspaceController::class, 'fileManagerUpload'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('file-manager.fs.upload');
 
         Route::get('/file-manager/download/{scope}', [N8nWorkspaceController::class, 'downloadFolderZip'])
             ->whereIn('scope', ['all', 'framework', 'wordpress'])

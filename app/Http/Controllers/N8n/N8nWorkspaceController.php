@@ -879,22 +879,164 @@ class N8nWorkspaceController extends Controller
      */
     public function fileManagerHub(Request $request): View
     {
-        $svc = app(\App\Services\N8n\AiWebsiteBuilderService::class);
-        $sites = $svc->listGeneratedWebsites();
+        $fs = app(\App\Services\N8n\FileManagerService::class);
         $initialSite = trim((string) $request->query('site', ''));
         $initialFolder = trim((string) $request->query('folder', 'all'));
 
-        $treeSites = array_map(function (array $s) use ($svc): array {
-            $slug = (string) ($s['slug'] ?? '');
-            $s['files'] = $svc->listSiteFiles($slug);
-            return $s;
-        }, $sites);
-
         return view('n8n.file-manager-hub', [
-            'sites'         => $treeSites,
+            'sites'         => $fs->listSitesTree(),
             'initialSite'   => $initialSite,
             'initialFolder' => in_array($initialFolder, ['all', 'framework', 'wordpress'], true) ? $initialFolder : 'all',
         ]);
+    }
+
+    public function fileManagerTree(): \Illuminate\Http\JsonResponse
+    {
+        return response()->json([
+            'ok'    => true,
+            'sites' => app(\App\Services\N8n\FileManagerService::class)->listSitesTree(),
+        ]);
+    }
+
+    public function fileManagerMkdir(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'group'          => ['nullable', 'string', 'max:30'],
+            'site_slug'      => ['nullable', 'string', 'max:140'],
+            'folder_name'    => ['required', 'string', 'max:140'],
+            'current_subdir' => ['nullable', 'string', 'max:240'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->createFolder(
+            (string) ($v['group'] ?? 'framework'),
+            $v['site_slug'] ?: null,
+            (string) $v['folder_name'],
+            (string) ($v['current_subdir'] ?? '')
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerCreateFile(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'site_slug'      => ['required', 'string', 'max:140'],
+            'file_name'      => ['required', 'string', 'max:200'],
+            'current_subdir' => ['nullable', 'string', 'max:240'],
+            'content'        => ['nullable', 'string', 'max:500000'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->createFile(
+            (string) $v['site_slug'],
+            (string) $v['file_name'],
+            (string) ($v['current_subdir'] ?? ''),
+            (string) ($v['content'] ?? '')
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerRename(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'kind'      => ['required', 'in:site,subdir,file'],
+            'group'     => ['nullable', 'string', 'max:30'],
+            'site_slug' => ['required', 'string', 'max:140'],
+            'old_path'  => ['nullable', 'string', 'max:300'],
+            'new_name'  => ['required', 'string', 'max:160'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->renamePath(
+            (string) $v['kind'],
+            (string) ($v['group'] ?? 'framework'),
+            (string) $v['site_slug'],
+            (string) ($v['old_path'] ?? ''),
+            (string) $v['new_name']
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerCopy(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'src_kind'     => ['required', 'in:site,subdir,file'],
+            'src_group'    => ['nullable', 'string', 'max:30'],
+            'src_site'     => ['required', 'string', 'max:140'],
+            'src_path'     => ['nullable', 'string', 'max:300'],
+            'dest_group'   => ['nullable', 'string', 'max:30'],
+            'dest_site'    => ['nullable', 'string', 'max:140'],
+            'dest_dir'     => ['nullable', 'string', 'max:260'],
+            'is_duplicate' => ['nullable', 'boolean'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->copyPath(
+            (string) $v['src_kind'],
+            (string) ($v['src_group'] ?? 'framework'),
+            (string) $v['src_site'],
+            (string) ($v['src_path'] ?? ''),
+            (string) ($v['dest_group'] ?? ($v['src_group'] ?? 'framework')),
+            $v['dest_site'] ?: null,
+            (string) ($v['dest_dir'] ?? ''),
+            (bool) ($v['is_duplicate'] ?? false)
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerMove(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'src_kind'   => ['required', 'in:site,subdir,file'],
+            'src_group'  => ['nullable', 'string', 'max:30'],
+            'src_site'   => ['required', 'string', 'max:140'],
+            'src_path'   => ['nullable', 'string', 'max:300'],
+            'dest_group' => ['nullable', 'string', 'max:30'],
+            'dest_site'  => ['nullable', 'string', 'max:140'],
+            'dest_dir'   => ['nullable', 'string', 'max:260'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->movePath(
+            (string) $v['src_kind'],
+            (string) ($v['src_group'] ?? 'framework'),
+            (string) $v['src_site'],
+            (string) ($v['src_path'] ?? ''),
+            (string) ($v['dest_group'] ?? ($v['src_group'] ?? 'framework')),
+            $v['dest_site'] ?: null,
+            (string) ($v['dest_dir'] ?? '')
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerDelete(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $v = $request->validate([
+            'kind'      => ['required', 'in:site,subdir,file'],
+            'group'     => ['nullable', 'string', 'max:30'],
+            'site_slug' => ['required', 'string', 'max:140'],
+            'path'      => ['nullable', 'string', 'max:300'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->deletePath(
+            (string) $v['kind'],
+            (string) ($v['group'] ?? 'framework'),
+            (string) $v['site_slug'],
+            (string) ($v['path'] ?? '')
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
+    }
+
+    public function fileManagerUpload(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $request->validate([
+            'site_slug' => ['required', 'string', 'max:140'],
+            'dest_dir'  => ['nullable', 'string', 'max:260'],
+            'files'     => ['required', 'array'],
+            'files.*'   => ['file', 'max:25600'],
+        ]);
+        $fs = app(\App\Services\N8n\FileManagerService::class);
+        $res = $fs->uploadFiles(
+            (string) $request->input('site_slug'),
+            (string) $request->input('dest_dir', ''),
+            (array) $request->file('files', [])
+        );
+        return response()->json($res + ['sites' => $fs->listSitesTree()], $res['ok'] ? 200 : 422);
     }
 
     /**
