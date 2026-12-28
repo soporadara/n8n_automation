@@ -188,6 +188,7 @@
         waterFlowOn: localStorage.getItem('im-monitor-water-flow') !== '0',
         replaying: false,
         replayStep: 0,
+        replayPct: 0,
         replayTimer: null,
         runningCount: 0,
         doneToday: 0,
@@ -196,6 +197,7 @@
         pendingDrafts: 0,
         checkedAt: '--:--:--',
         tickOffset: 0,
+        liveFrac: 0,
         loading: false,
         launching: false,
         autoRefresh: true,
@@ -341,6 +343,7 @@
                         this.clientMs = elapsed;
                         this.cacheHit = false;
                         this.tickOffset = 0;
+                        this.liveFrac = 0;
                         const activeRun = this.runs.find(r => r.running);
                         if (activeRun && !this.selectedRunId) {
                             this.selectedRunId = activeRun.id;
@@ -445,63 +448,70 @@
 
         lastProgressIdx() {
             const total = this.activeBlueprint().nodes.length;
-            if (this.replaying) return Math.min(total - 1, Math.max(0, this.replayStep - 1));
+            if (this.replaying) return Math.min(total - 1, Math.max(0, Math.floor((this.replayPct / 100) * total)));
             const r = this.activeRun();
             if (!r) return -1;
-            if (r.done) return total - 1;
+            if (r.done && !r.failed) return total - 1;
             if (r.failed) return Math.min(total - 1, Math.max(1, (r.active_step || total - 1) - 1));
-            return Math.min(total - 1, Math.max(0, (r.active_step || 1) - 1));
+            const pct = this.overallPercent();
+            return Math.min(total - 1, Math.max(0, Math.floor((pct / 100) * total)));
         },
 
         overallPercent() {
             const total = this.activeBlueprint().nodes.length;
             if (this.replaying) {
-                return Math.min(100, Math.round(((this.replayStep - 0.25) / total) * 100));
+                return Math.min(100, Math.max(0, Math.round(this.replayPct)));
             }
             const r = this.activeRun();
             if (!r) return 0;
             if (r.done && !r.failed) return 100;
             if (r.failed) {
                 const failAt = Math.min(total, Math.max(2, r.active_step || (total - 1)));
-                return Math.max(5, Math.min(95, Math.round(((failAt - 1) / total) * 100)));
+                return Math.max(1, Math.min(95, Math.round(((failAt - 1) / total) * 100)));
             }
-            return Math.max(1, Math.min(99, Number(r.progress || 0)));
+            // Smooth real-time +1% progression synced with elapsed seconds while running
+            const isAgy = String(r.model || '').includes('agy');
+            const expectedSec = isAgy ? 180 : 18;
+            const elapsed = Math.max(0, Number(r.age_seconds || 0) + this.liveFrac);
+            const smoothPct = Math.min(99, Math.max(1, Math.floor((elapsed / expectedSec) * 99)));
+            return Math.max(Number(r.progress || 1), smoothPct);
         },
 
         nodeState(idx) {
             const stepNum = idx + 1;
             const total = this.activeBlueprint().nodes.length;
             if (this.replaying) {
-                if (this.replayStep > stepNum) return 'done';
-                if (this.replayStep === stepNum) return 'active';
+                if (this.replayPct >= 100) return 'done';
+                const curIdx = Math.min(total - 1, Math.floor((this.replayPct / 100) * total));
+                if (idx < curIdx) return 'done';
+                if (idx === curIdx) return 'active';
                 return 'pending';
             }
             const r = this.activeRun();
             if (!r) return 'pending';
-            if (r.done) return 'done';
+            if (r.done && !r.failed) return 'done';
             if (r.failed) {
                 const failAt = Math.min(total, Math.max(2, r.active_step || (total - 1)));
                 if (stepNum < failAt) return 'done';
                 if (stepNum === failAt) return 'failed';
                 return 'pending';
             }
-            const cur = Math.min(total, Math.max(1, r.active_step || 1));
-            if (stepNum < cur) return 'done';
-            if (stepNum === cur) return 'active';
+            const pct = this.overallPercent();
+            const curIdx = Math.min(total - 1, Math.floor((pct / 100) * total));
+            if (idx < curIdx) return 'done';
+            if (idx === curIdx) return 'active';
             return 'pending';
         },
 
         nodePercent(idx) {
             const st = this.nodeState(idx);
             if (st === 'done') return 100;
-            if (st === 'failed') return 50;
-            if (st === 'pending') return 0;
-            if (this.replaying) return 70;
-            const r = this.activeRun();
-            if (!r) return 0;
+            if (st === 'failed' || st === 'pending') return 0;
             const total = this.activeBlueprint().nodes.length;
             const slice = 100 / total;
-            return Math.max(12, Math.min(95, Math.round((((r.progress || 0) - idx * slice) / slice) * 100)));
+            const pct = this.replaying ? this.replayPct : this.overallPercent();
+            const localPct = Math.round(((pct - idx * slice) / slice) * 100);
+            return Math.max(1, Math.min(99, localPct));
         },
 
         edgeState(leftIdx, rightIdx) {
@@ -529,16 +539,17 @@
 
         startReplay() {
             this.stopReplay();
-            const total = this.activeBlueprint().nodes.length;
             this.replaying = true;
-            this.replayStep = 1;
+            this.replayPct = 0;
             this.replayTimer = setInterval(() => {
-                if (this.replayStep <= total) {
-                    this.replayStep++;
+                if (this.replayPct < 100) {
+                    this.replayPct += 1;
                 } else {
-                    this.stopReplay();
+                    setTimeout(() => this.stopReplay(), 700);
+                    clearInterval(this.replayTimer);
+                    this.replayTimer = null;
                 }
-            }, 850);
+            }, 65);
         },
 
         stopReplay() {
@@ -546,6 +557,7 @@
             this.replayTimer = null;
             this.replaying = false;
             this.replayStep = 0;
+            this.replayPct = 0;
         },
 
         liveSeconds(run) {
@@ -565,7 +577,12 @@
                 else if (document.hidden && this.pollTimer) clearTimeout(this.pollTimer);
             });
             this.fetchStatus(true);
-            setInterval(() => { if (this.runningCount > 0) this.tickOffset++; }, 1000);
+            setInterval(() => {
+                if (this.runningCount > 0) {
+                    this.liveFrac = +(this.liveFrac + 0.25).toFixed(2);
+                    this.tickOffset = Math.floor(this.liveFrac);
+                }
+            }, 250);
         }
      }"
      @keydown.escape.window="fullscreen = false"
@@ -877,7 +894,7 @@
                                                     </span>
                                                     <span x-show="nodeState(idx) === 'failed'"
                                                           style="background:rgba(220,38,38,0.25);color:#fecaca;border:1px solid rgba(239,68,68,0.55);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 50%</span>
+                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 0%</span>
                                                     <span x-show="nodeState(idx) === 'pending'"
                                                           style="background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);"
                                                           class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">0%</span>

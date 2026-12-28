@@ -994,7 +994,7 @@ class N8nWorkspaceController extends Controller
                     $progress = 100;
                     $stage = $e->status === 'escalated' ? 'Escalated to Human' : 'QC Flag / Error';
                 } elseif ($isAgy) {
-                    $progress = min(94, 18 + (int) floor($ageSeconds * 0.55));
+                    $progress = min(99, max(1, (int) floor(($ageSeconds / 180) * 99)));
                     $stage = match (true) {
                         $ageSeconds < 6   => "Queued → Starting Antigravity agy CLI ({$ageSeconds}s)...",
                         $ageSeconds < 35  => "Scaffolding & Designing UI ({$ageSeconds}s)...",
@@ -1002,7 +1002,7 @@ class N8nWorkspaceController extends Controller
                         default           => "Finalizing Ecwid & QC Checks ({$ageSeconds}s)...",
                     };
                 } else {
-                    $progress = min(92, 25 + (int) floor($ageSeconds * 5));
+                    $progress = min(99, max(1, (int) floor(($ageSeconds / 18) * 99)));
                     $stage = $ageSeconds >= 4
                         ? "AI Generating (n8n + Gemini · {$ageSeconds}s)..."
                         : "Queued → Starting n8n ({$ageSeconds}s)...";
