@@ -17,17 +17,10 @@
 <style>
     .n8n-hero {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-        padding: 16px 20px; border-radius: 18px; margin-bottom: 18px;
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #2b1d34 100%);
-        color: #ffffff; box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.35);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .n8n-brand-badge {
-        width: 44px; height: 44px; border-radius: 13px;
-        background: linear-gradient(135deg, #ff6d5a 0%, #ea4b71 100%);
-        color: #fff; font-weight: 900; font-size: 14px; letter-spacing: -0.02em;
-        display: inline-flex; align-items: center; justify-content: center;
-        box-shadow: 0 8px 20px -4px rgba(234, 75, 113, 0.55); flex-shrink: 0;
+        padding: 16px 22px; border-radius: 20px; margin-bottom: 18px;
+        background: linear-gradient(135deg, #0b1120 0%, #161d31 55%, #2a121d 100%);
+        color: #ffffff; box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.09);
     }
     .n8n-status-pill {
         display: inline-flex; align-items: center; gap: 7px;
@@ -43,12 +36,12 @@
     }
     .n8n-btn-primary {
         display: inline-flex; align-items: center; gap: 6px;
-        padding: 7px 14px; border-radius: 10px; font-size: 12px; font-weight: 700;
-        background: linear-gradient(135deg, #ff6d5a 0%, #ea4b71 100%);
+        padding: 8px 16px; border-radius: 11px; font-size: 12.5px; font-weight: 700;
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #e11d48 100%);
         color: #ffffff !important; border: none; cursor: pointer; text-decoration: none;
-        box-shadow: 0 4px 12px -2px rgba(234, 75, 113, 0.45); transition: transform 0.12s, box-shadow 0.12s;
+        box-shadow: 0 6px 16px -3px rgba(225, 29, 72, 0.48); transition: transform 0.14s, box-shadow 0.14s, filter 0.14s;
     }
-    .n8n-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px -2px rgba(234, 75, 113, 0.6); }
+    .n8n-btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 10px 22px -4px rgba(225, 29, 72, 0.62); }
     .n8n-btn-secondary {
         display: inline-flex; align-items: center; gap: 6px;
         padding: 7px 13px; border-radius: 10px; font-size: 12px; font-weight: 700;
@@ -147,7 +140,7 @@
 
 <div class="n8n-hero">
     <div class="flex items-center gap-3.5">
-        <div class="n8n-brand-badge">n8n</div>
+        <img src="{{ asset('favicon.svg') }}?v=4" alt="kiuQ Automation" class="w-11 h-11 rounded-xl shadow-lg shadow-red-600/35 ring-1 ring-white/15 shrink-0">
         <div>
             <h1 style="font-size:18px;font-weight:800;line-height:1.2;color:#ffffff;margin:0;">{{ $pageMeta['title'] }}</h1>
             <p style="font-size:12px;color:#cbd5e1;margin:2px 0 0 0;">{{ $pageMeta['sub'] }}</p>
