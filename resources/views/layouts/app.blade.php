@@ -100,9 +100,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'KIUQ n8n AI Automation')</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
-    <link rel="alternate icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=2">
+    <title>@yield('title', 'kiuQ Automation')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=4">
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
+    <meta name="theme-color" content="#dc2626">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = { darkMode: 'class' };
@@ -212,15 +214,17 @@
            ]"
            class="app-sidebar w-64 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950 border-r border-slate-800/80 transition-all duration-200 select-none">
 
-        <!-- Pinned Top Brand Header -->
-        <div class="shrink-0 px-4 py-4 border-b border-slate-800/80 flex items-center justify-between gap-2">
-            <a href="{{ route('n8n.dashboard') }}" class="flex items-center gap-3 min-w-0" style="text-decoration:none;">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-pink-500 to-orange-500 flex items-center justify-center text-white font-black text-sm shadow-lg shadow-rose-500/30 shrink-0">
-                    n8n
-                </div>
+        <!-- Pinned Top Brand Header (Red kiuQ Automation Brand Logo) -->
+        <div class="shrink-0 px-3.5 py-3.5 border-b border-slate-800/80 flex items-center justify-between gap-2">
+            <a href="{{ route('n8n.dashboard') }}" class="flex items-center gap-2.5 min-w-0 group" style="text-decoration:none;">
+                <img src="{{ asset('favicon.svg') }}?v=4" alt="kiuQ Automation"
+                     class="w-10 h-10 rounded-xl shadow-lg shadow-red-600/35 shrink-0 ring-1 ring-white/15 group-hover:scale-105 transition-transform">
                 <div x-show="!collapsed" x-cloak class="min-w-0">
-                    <div class="text-sm font-extrabold text-white tracking-tight truncate">KIUQ Automation</div>
-                    <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                    <div class="text-[15px] font-extrabold tracking-tight leading-none truncate">
+                        <span class="text-white">kiu</span><span class="text-red-500">Q</span>
+                        <span class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-300 ml-0.5">Automation</span>
+                    </div>
+                    <div class="text-[10.5px] text-slate-400 flex items-center gap-1.5 mt-1">
                         <span class="w-1.5 h-1.5 rounded-full"
                               :class="aiLimitPaused ? 'bg-rose-500 animate-ping' : (manualPaused ? 'bg-amber-400' : ({{ $automationOn ? 'true' : 'false' }} ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'))"></span>
                         <span x-text="aiLimitPaused ? 'AI Limit Stopped' : (manualPaused ? 'Paused' : '{{ $automationOn ? 'Continuous Shift' : 'Automation Paused' }}')"></span>

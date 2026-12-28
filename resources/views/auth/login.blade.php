@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In — KIUQ Autonomous AI Hub</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=3">
-    <link rel="alternate icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=3">
+    <title>Sign In — kiuQ Automation</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=4">
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=4">
+    <meta name="theme-color" content="#dc2626">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,13 +56,7 @@
             <div>
                 <div class="flex items-center justify-between gap-3 flex-wrap mb-8">
                     <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/30 text-white font-black text-lg tracking-tight">
-                            n8n
-                        </div>
-                        <div>
-                            <div class="text-base font-extrabold text-white tracking-tight leading-tight">KIUQ Autonomous AI Hub</div>
-                            <div class="text-[11px] text-slate-400 font-medium">TYPHON Machinery · Digital Operations</div>
-                        </div>
+                        <img src="{{ asset('images/kiuq-automation-logo.svg') }}?v=4" alt="kiuQ Automation" class="h-12 w-auto drop-shadow-[0_6px_18px_rgba(225,29,46,0.38)]">
                     </div>
 
                     <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border {{ $shift['active'] ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-300' : 'bg-amber-500/10 border-amber-400/30 text-amber-300' }}">

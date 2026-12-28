@@ -1,11 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff6d5a"/>
-      <stop offset="55%" stop-color="#ea4b71"/>
-      <stop offset="100%" stop-color="#f97316"/>
+    <linearGradient id="kiuqRedBg" x1="12" y1="8" x2="116" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff3b4e"/>
+      <stop offset="52%" stop-color="#e11d2e"/>
+      <stop offset="100%" stop-color="#990f1d"/>
+    </linearGradient>
+    <linearGradient id="kiuqGloss" x1="64" y1="6" x2="64" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="kiuqPulse" x1="70" y1="70" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fecdd3"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#g)"/>
-  <text x="32" y="40" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="900" font-size="22" letter-spacing="-0.8" fill="#ffffff">n8n</text>
+
+  <!-- Premium Red macOS Squircle -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#kiuqRedBg)"/>
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <path d="M32 8H96C109.255 8 120 18.745 120 32V46C95 56 33 56 8 46V32C8 18.745 18.745 8 32 8Z" fill="url(#kiuqGloss)"/>
+
+  <!-- Bold Geometric "Q" Ring -->
+  <circle cx="60" cy="60" r="30" stroke="#ffffff" stroke-width="13.5"/>
+
+  <!-- Inner Automation Core Spark / Node -->
+  <path d="M62 43L52 60H61L58 76L70 57H61L62 43Z" fill="#ffffff" fill-opacity="0.95"/>
+
+  <!-- Forward Automation Tail + Connected Node -->
+  <path d="M77 77L101 101" stroke="url(#kiuqPulse)" stroke-width="13.5" stroke-linecap="round"/>
+  <circle cx="101" cy="101" r="7.5" fill="#ffffff"/>
+  <circle cx="101" cy="101" r="3.2" fill="#e11d2e"/>
 </svg>
