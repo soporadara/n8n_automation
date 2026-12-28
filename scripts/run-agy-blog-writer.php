@@ -3,12 +3,8 @@ declare(strict_types=1);
 
 /**
  * Detached background Antigravity (`agy` CLI) Official Pillar & Support Blog Writer.
- * Strictly follows `docs/blog-template-spec.json` (extracted from `blog_template.docx`):
- *   - Official Pillar or Support role with natural cluster internal links
- *   - 3 inline Image Slots (under H1, H2 #2, H2 #5) each with exact AI Image Prompt
- *     + hosting URL (`https://img.miniexcavator.org/ebay/Blog/class{N}/{DDMon}/{Slug}-01..03.webp`)
- *   - 6-7 H2 sections, `Key takeaway:` at the end of every H2, real-world "Consider a..." scenario,
- *     Conclusion, and 4-5 Frequently Asked Questions.
+ * Strictly follows `docs/blog-template-spec.json` (extracted from `blog_template.docx`).
+ * Detects AI quota/rate limits to auto-stop & notify user in real time!
  */
 
 $topic = trim((string) ($argv[1] ?? 'TYPHON TERROR XVII PRO Kubota D902 Contractor Buying Guide'));
@@ -29,14 +25,18 @@ use App\Models\Ai\AiEvent;
 use App\Models\Ai\AiSetting;
 use App\Services\N8n\AgyCliService;
 use App\Services\N8n\EcwidCatalogService;
+use App\Services\N8n\RealtimeNotificationService;
+use App\Services\N8n\ShiftScheduleService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 $startedAt = microtime(true);
 $nowIct = now('Asia/Phnom_Penh');
 $hourKey = $nowIct->format('Y-m-d-H');
-$dateTag = $nowIct->format('jSM'); // e.g., 27thDec
+$dateTag = $nowIct->format('jSM');
 $slugShort = Str::studly(Str::limit(preg_replace('/[^a-zA-Z0-9\s]/', '', $topic), 28, ''));
+$notif = app(RealtimeNotificationService::class);
+$shift = app(ShiftScheduleService::class);
 
 $event = AiEvent::create([
     'workflow'   => 'blog-brief',
@@ -47,6 +47,11 @@ $event = AiEvent::create([
     'model'      => 'antigravity-agy-cli-blog',
     'created_at' => now(),
 ]);
+
+// Update active job with this event_id so break-pause can mark it cleanly if break hits mid-run
+$activeJob = $shift->getActiveJob() ?: ['task' => 'write-blog', 'topic' => $topic, 'site' => $targetSite, 'role' => $blogRole];
+$activeJob['event_id'] = $event->id;
+$shift->saveActiveJob($activeJob);
 
 try {
     $templateSpec = File::exists(base_path('docs/OFFICIAL_BLOG_TEMPLATE.md'))
@@ -90,6 +95,14 @@ try {
 
     $agy = app(AgyCliService::class);
     $res = $agy->generateCode($prompt, base_path(), 360);
+
+    if (! ($res['ok'] ?? false)) {
+        $errTxt = (string) ($res['reason'] ?? 'Antigravity blog generation failed');
+        if ($limitReason = $notif->detectAiLimit($errTxt)) {
+            $notif->triggerAiLimitPause($limitReason, 'blog-writer');
+        }
+        throw new \RuntimeException($errTxt);
+    }
 
     $rawOut = trim((string) ($res['output'] ?? ''));
     if (preg_match('/\{[\s\S]*\}/', $rawOut, $m)) {
@@ -137,13 +150,38 @@ try {
         'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
     ]);
 
+    $notif->notify(
+        'success',
+        'blog',
+        "✍️ Official Blog Ready: {$roleBadge} {$title}",
+        "Generated {$wordCount} words with 3 inline image prompts & CDN hosting slots for {$targetSite}.",
+        "/n8n/drafts/{$draft->id}/doc",
+        'View Blog Doc ↗'
+    );
+
     echo "DONE_BLOG: Draft #{$draft->id} ({$roleBadge} {$title}) · {$wordCount} words\n";
 } catch (\Throwable $e) {
-    fwrite(STDERR, "BLOG_ERROR: " . $e->getMessage() . "\n");
+    $msg = $e->getMessage();
+    fwrite(STDERR, "BLOG_ERROR: {$msg}\n");
     $event->update([
         'status'    => 'error',
         'qc_passed' => false,
-        'qc_issues' => [$e->getMessage()],
+        'qc_issues' => [$msg],
     ]);
+
+    if ($limitReason = $notif->detectAiLimit($msg)) {
+        $notif->triggerAiLimitPause($limitReason, 'blog-writer');
+    } else {
+        $notif->notify(
+            'warning',
+            'blog',
+            '⚠️ Blog Generation Stopped',
+            mb_substr($msg, 0, 260),
+            '/n8n/monitor',
+            'Retry in Monitor'
+        );
+    }
     exit(1);
+} finally {
+    $shift->clearActiveJob();
 }

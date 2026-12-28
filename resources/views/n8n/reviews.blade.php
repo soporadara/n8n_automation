@@ -6,13 +6,23 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
     @include('n8n.partials.nav')
 
-    <div class="flex items-center gap-2 mb-5">
-        @foreach(['pending' => 'Pending / Escalated', 'approved' => 'Approved', 'edited_approved' => 'Edited', 'rejected' => 'Rejected', 'all' => 'All'] as $key => $label)
-            <a href="{{ route('n8n.reviews', ['status' => $key]) }}"
-               class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $statusFilter === $key ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700' }}">
-                {{ $label }}
-            </a>
-        @endforeach
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex flex-wrap items-center gap-2">
+            @foreach(['pending' => 'Pending / Escalated', 'approved' => 'Approved', 'edited_approved' => 'Edited', 'rejected' => 'Rejected', 'all' => 'All'] as $key => $label)
+                <a href="{{ route('n8n.reviews', ['status' => $key]) }}"
+                   class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $statusFilter === $key ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+        @if($statusFilter === 'pending' && $drafts->count() > 0)
+            <form method="POST" action="{{ route('n8n.reviews.clear') }}" onsubmit="return confirm('Clear all pending review items now? (Generated websites & blogs stay saved in File Manager and Blogs Hub.)')">
+                @csrf
+                <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer shadow-xs transition">
+                    🗑 Clear All Pending ({{ $drafts->count() }})
+                </button>
+            </form>
+        @endif
     </div>
 
     <div class="space-y-4">

@@ -5,11 +5,96 @@
           sidebarOpen: false,
           collapsed: localStorage.getItem('n8n-sidebar-collapsed') === '1',
           openGroups: { workspace: true, pipelines: true, admin: true },
+          notifOpen: false,
+          notifItems: [],
+          unreadCount: 0,
+          latestNotifId: Number(localStorage.getItem('kiuq-last-notif-id') || 0),
+          pendingReviews: {{ (int) \App\Models\Ai\AiDraft::where('department', 'digital')->whereIn('status', ['ai_draft', 'escalated'])->count() }},
+          aiLimitPaused: false,
+          aiLimitReason: '',
+          manualPaused: false,
+          pausedJob: null,
+          shiftLabel: '',
+          shiftActive: true,
+          toasts: [],
+          desktopAlerts: (typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem('kiuq-desktop-alerts') !== '0'),
           toggleCollapse() {
               this.collapsed = !this.collapsed;
               localStorage.setItem('n8n-sidebar-collapsed', this.collapsed ? '1' : '0');
+          },
+          enableDesktopAlerts() {
+              if (typeof Notification === 'undefined') return;
+              Notification.requestPermission().then(p => {
+                  this.desktopAlerts = (p === 'granted');
+                  localStorage.setItem('kiuq-desktop-alerts', this.desktopAlerts ? '1' : '0');
+                  if (this.desktopAlerts) {
+                      new Notification('KIUQ Real-Time Alerts Enabled', { body: 'You will receive instant alerts for websites, blogs, break pauses, and AI limits.' });
+                  }
+              });
+          },
+          pushToast(item) {
+              if (this.toasts.some(t => t.id === item.id)) return;
+              this.toasts.unshift(item);
+              if (this.toasts.length > 4) this.toasts.pop();
+              if (item.severity !== 'critical') {
+                  setTimeout(() => {
+                      this.toasts = this.toasts.filter(t => t.id !== item.id);
+                  }, 8000);
+              }
+              if (this.desktopAlerts && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                  try { new Notification(item.title, { body: item.message }); } catch (e) {}
+              }
+          },
+          dismissToast(id) {
+              this.toasts = this.toasts.filter(t => t.id !== id);
+          },
+          async pollNotifications(first = false) {
+              try {
+                  const res = await fetch('{{ route('n8n.notifications.live') }}?since_id=' + this.latestNotifId, {
+                      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                      cache: 'no-store'
+                  });
+                  if (!res.ok) return;
+                  const data = await res.json();
+                  if (!data.ok) return;
+                  this.notifItems = data.items || [];
+                  this.unreadCount = data.unread_count || 0;
+                  this.pendingReviews = data.pending_reviews ?? this.pendingReviews;
+                  this.aiLimitPaused = !!data.ai_limit_paused;
+                  this.aiLimitReason = data.ai_limit_reason || '';
+                  this.manualPaused = !!data.manual_paused;
+                  this.pausedJob = data.paused_job || null;
+                  this.shiftLabel = data.shift?.label || '';
+                  this.shiftActive = !!(data.shift?.active);
+
+                  if (!first && Array.isArray(data.new_items) && data.new_items.length > 0) {
+                      data.new_items.slice().reverse().forEach(it => this.pushToast(it));
+                  }
+                  if ((data.latest_id || 0) > this.latestNotifId) {
+                      this.latestNotifId = data.latest_id;
+                      localStorage.setItem('kiuq-last-notif-id', String(this.latestNotifId));
+                  }
+              } catch (e) {}
+          },
+          async markAllRead() {
+              try {
+                  const token = document.querySelector('meta[name=csrf-token]')?.content || '';
+                  await fetch('{{ route('n8n.notifications.read-all') }}', {
+                      method: 'POST',
+                      headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+                  });
+                  this.unreadCount = 0;
+                  this.notifItems = this.notifItems.map(i => ({ ...i, is_read: true }));
+              } catch (e) {}
+          },
+          initShell() {
+              this.pollNotifications(true);
+              setInterval(() => {
+                  if (!document.hidden) this.pollNotifications(false);
+              }, 4500);
           }
       }"
+      x-init="initShell()"
       :class="{ 'dark': dark }">
 <head>
     <meta charset="UTF-8">
@@ -39,7 +124,8 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            z-index: 50;
+            z-index: 60;
+            pointer-events: auto;
         }
         .sidebar-scroll {
             flex: 1 1 auto;
@@ -62,6 +148,7 @@
 
         .nav-pill {
             position: relative;
+            z-index: 10;
             display: flex;
             align-items: center;
             gap: 11px;
@@ -72,6 +159,9 @@
             color: #cbd5e1;
             transition: background 150ms ease, color 150ms ease, transform 150ms ease;
             white-space: nowrap;
+            cursor: pointer;
+            pointer-events: auto;
+            text-decoration: none;
         }
         .nav-pill:hover {
             background: rgba(255,255,255,0.08);
@@ -107,16 +197,15 @@
     $permSvc = app(\App\Services\N8n\AiPermissionService::class);
     $userPerms = auth()->check() ? $permSvc->permissionsFor(auth()->user()) : [];
     $hasPerm = fn(string ...$codes) => count(array_intersect($codes, $userPerms)) > 0;
-    $pendingCount = \App\Models\Ai\AiDraft::where('department', 'digital')->whereIn('status', ['ai_draft', 'escalated'])->count();
     $automationOn = \App\Models\Ai\AiSetting::isAutomationEnabled();
 @endphp
 
 <div class="min-h-screen">
-    <!-- Mobile backdrop -->
+    <!-- Mobile backdrop (never intercepts clicks on desktop) -->
     <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false"
-         class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
+         class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
 
-    <!-- FIXED Viewport-Locked Sidebar (Never scrolls with page; inner <nav> scrolls smoothly) -->
+    <!-- FIXED Viewport-Locked Sidebar (All menu items guaranteed clickable) -->
     <aside :class="[
                sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
                collapsed ? 'lg:w-[76px]' : 'lg:w-64'
@@ -132,8 +221,9 @@
                 <div x-show="!collapsed" x-cloak class="min-w-0">
                     <div class="text-sm font-extrabold text-white tracking-tight truncate">KIUQ Automation</div>
                     <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full {{ $automationOn ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500' }}"></span>
-                        <span>{{ $automationOn ? 'Automation Active' : 'Automation Paused' }}</span>
+                        <span class="w-1.5 h-1.5 rounded-full"
+                              :class="aiLimitPaused ? 'bg-rose-500 animate-ping' : (manualPaused ? 'bg-amber-400' : ({{ $automationOn ? 'true' : 'false' }} ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'))"></span>
+                        <span x-text="aiLimitPaused ? 'AI Limit Stopped' : (manualPaused ? 'Paused' : '{{ $automationOn ? 'Continuous Shift' : 'Automation Paused' }}')"></span>
                     </div>
                 </div>
             </a>
@@ -183,9 +273,9 @@
                        class="nav-pill {{ request()->routeIs('n8n.reviews') ? 'active' : '' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                         <span x-show="!collapsed">Review Queue</span>
-                        @if($pendingCount > 0)
-                            <span x-show="!collapsed" class="ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30">{{ $pendingCount }}</span>
-                        @endif
+                        <span x-show="!collapsed && pendingReviews > 0" x-cloak
+                              class="ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30"
+                              x-text="pendingReviews"></span>
                     </a>
                     @endif
                 </div>
@@ -301,10 +391,10 @@
         @endauth
     </aside>
 
-    <!-- Independently Scrollable Main Area (Offsets smoothly to match fixed sidebar width) -->
+    <!-- Independently Scrollable Main Area -->
     <div :class="collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'" class="min-h-screen flex flex-col min-w-0 transition-[padding] duration-200">
         <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-30 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header class="sticky top-0 z-40 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
             <div class="flex items-center gap-3 min-w-0">
                 <button type="button" @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -314,7 +404,79 @@
                 </h1>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2">
+                <!-- Quick Shift Pause / Continue Toggle -->
+                <form method="POST" action="{{ route('n8n.autonomous.pause-toggle') }}" class="hidden md:inline-flex">
+                    @csrf
+                    <button type="submit"
+                            :class="manualPaused ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
+                        <span x-text="manualPaused ? '▶ Resume Shift' : '⏸ Pause Shift'"></span>
+                    </button>
+                </form>
+
+                <!-- REAL-TIME NOTIFICATION BELL & DROPDOWN -->
+                <div class="relative" @click.away="notifOpen = false">
+                    <button type="button" @click="notifOpen = !notifOpen"
+                            class="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                            title="Real-Time Alerts & Notifications">
+                        <svg class="w-4 h-4" :class="aiLimitPaused ? 'text-rose-500 animate-bounce' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        <span x-show="unreadCount > 0" x-cloak
+                              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow"
+                              x-text="unreadCount > 99 ? '99+' : unreadCount"></span>
+                    </button>
+
+                    <!-- Dropdown Alert Panel -->
+                    <div x-show="notifOpen" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95"
+                         x-transition:enter-end="opacity-100 scale-100"
+                         class="absolute right-0 mt-2 w-[360px] max-w-[92vw] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden z-50">
+                        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950/60">
+                            <div>
+                                <div class="text-xs font-extrabold text-slate-900 dark:text-white">Real-Time Alerts</div>
+                                <div class="text-[10.5px] text-slate-500" x-text="shiftLabel || 'Live ICT Monitor'"></div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" @click="enableDesktopAlerts()"
+                                        class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border transition"
+                                        :class="desktopAlerts ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
+                                        x-text="desktopAlerts ? '🔔 Push ON' : '🔕 Enable Push'"></button>
+                                <button type="button" @click="markAllRead()" x-show="unreadCount > 0"
+                                        class="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer">
+                                    Mark read
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in notifItems" :key="'n-' + item.id">
+                                <div class="px-4 py-3 transition"
+                                     :class="!item.is_read ? 'bg-rose-50/40 dark:bg-rose-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="text-xs font-bold leading-snug"
+                                             :class="item.severity === 'critical' ? 'text-rose-600 dark:text-rose-400' : (item.severity === 'warning' ? 'text-amber-600 dark:text-amber-400' : (item.severity === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'))"
+                                             x-text="item.title"></div>
+                                        <span class="text-[10px] font-mono text-slate-400 shrink-0" x-text="(item.created_at || '').slice(11, 16)"></span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed" x-text="item.message"></p>
+                                    <template x-if="item.action_url">
+                                        <a :href="item.action_url"
+                                           class="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                                           x-text="item.action_label || 'Open ↗'"></a>
+                                    </template>
+                                </div>
+                            </template>
+                            <div x-show="notifItems.length === 0" class="px-4 py-8 text-center text-xs text-slate-400">
+                                No alerts yet. Real-time updates appear here as websites, blogs, break pauses, or AI limits occur.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <a href="{{ config('services.n8n.studio_url', 'http://localhost:5679') }}" target="_blank"
                    class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
                     <span>Open n8n Studio</span>
@@ -331,11 +493,49 @@
             </div>
         </header>
 
+        <!-- GLOBAL AI LIMIT AUTO-STOP ALERT BANNER -->
+        <div x-show="aiLimitPaused" x-cloak
+             class="px-4 sm:px-6 py-3 bg-gradient-to-r from-rose-700 via-red-600 to-rose-700 text-white border-b border-rose-500/60 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-lg shrink-0">🚨</span>
+                <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-extrabold">AI Quota / Rate Limit Reached — Autonomous Production Auto-Stopped</div>
+                    <div class="text-[11px] text-rose-100 truncate" x-text="aiLimitReason || 'New website and blog builds are paused until quota resets.'"></div>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('n8n.autonomous.resume-limit') }}">
+                @csrf
+                <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-white text-rose-700 hover:bg-rose-50 text-xs font-extrabold cursor-pointer shadow">
+                    ▶ Reset Limit &amp; Resume
+                </button>
+            </form>
+        </div>
+
+        <!-- GLOBAL BREAK / MANUAL PAUSE CONTINUATION BANNER -->
+        <div x-show="!aiLimitPaused && (pausedJob || manualPaused)" x-cloak
+             class="px-4 sm:px-6 py-2.5 bg-amber-500/15 dark:bg-amber-950/60 border-b border-amber-400/40 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs font-bold">
+                <span>⏸</span>
+                <span x-text="pausedJob ? ('Paused unfinished job: ' + (pausedJob.topic || pausedJob.task) + ' — will auto-continue on next shift.') : 'Autonomous shift is paused by user.'"></span>
+            </div>
+            <form method="POST" action="{{ route('n8n.autonomous.pause-toggle') }}">
+                @csrf
+                <button type="submit" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer">
+                    ▶ Continue Now
+                </button>
+            </form>
+        </div>
+
         <!-- Page Content -->
         <main class="flex-1 w-full @yield('main_class', 'p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto')">
             @if(session('success'))
                 <div class="mb-5 px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm font-medium">
                     {{ session('success') }}
+                </div>
+            @endif
+            @if(session('status'))
+                <div class="mb-5 px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-sm font-medium">
+                    {{ session('status') }}
                 </div>
             @endif
             @if(session('error'))
@@ -346,6 +546,32 @@
 
             @yield('content')
         </main>
+    </div>
+
+    <!-- LIVE REAL-TIME FLOATING TOAST ALERTS (Bottom-Right) -->
+    <div class="fixed bottom-5 right-5 z-[110] flex flex-col gap-2.5 w-[350px] max-w-[92vw] pointer-events-none">
+        <template x-for="toast in toasts" :key="'toast-' + toast.id">
+            <div x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 class="pointer-events-auto rounded-2xl border p-3.5 shadow-2xl backdrop-blur-md"
+                 :class="toast.severity === 'critical'
+                    ? 'bg-rose-950/95 border-rose-500 text-white'
+                    : (toast.severity === 'warning'
+                        ? 'bg-amber-950/95 border-amber-500 text-amber-50'
+                        : (toast.severity === 'success'
+                            ? 'bg-emerald-950/95 border-emerald-500 text-emerald-50'
+                            : 'bg-slate-900/95 border-slate-700 text-slate-100'))">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="text-xs font-extrabold leading-snug" x-text="toast.title"></div>
+                    <button type="button" @click="dismissToast(toast.id)" class="text-xs opacity-70 hover:opacity-100 cursor-pointer border-0 bg-transparent text-inherit">✕</button>
+                </div>
+                <p class="text-[11px] opacity-85 mt-1 leading-relaxed" x-text="toast.message"></p>
+                <template x-if="toast.action_url">
+                    <a :href="toast.action_url" class="inline-flex items-center gap-1 mt-2 text-[11px] font-bold underline" x-text="toast.action_label || 'View ↗'"></a>
+                </template>
+            </div>
+        </template>
     </div>
 </div>
 

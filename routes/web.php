@@ -35,9 +35,29 @@ Route::middleware('auth')
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
             ->name('autonomous.trigger');
 
+        Route::post('/autonomous/resume-limit', [N8nWorkspaceController::class, 'resumeFromAiLimit'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('autonomous.resume-limit');
+
+        Route::post('/autonomous/pause-toggle', [N8nWorkspaceController::class, 'toggleShiftPause'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|admin.ai.configure')
+            ->name('autonomous.pause-toggle');
+
+        Route::get('/notifications/live', [N8nWorkspaceController::class, 'notificationsLive'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure|admin.audit.read')
+            ->name('notifications.live');
+
+        Route::post('/notifications/read-all', [N8nWorkspaceController::class, 'markNotificationsRead'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure|admin.audit.read')
+            ->name('notifications.read-all');
+
         Route::get('/reviews', [N8nWorkspaceController::class, 'reviews'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
             ->name('reviews');
+
+        Route::post('/reviews/clear', [N8nWorkspaceController::class, 'clearReviews'])
+            ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|qc.review|admin.ai.configure')
+            ->name('reviews.clear');
 
         Route::get('/digital', [N8nWorkspaceController::class, 'digitalHub'])
             ->middleware('ai.permission:digital.ai.view|digital.listing.approve|digital.content.approve|digital.stats.view|qc.review|admin.ai.configure')

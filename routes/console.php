@@ -1,28 +1,25 @@
 <?php
 
-use App\Jobs\BuildWebsiteWithAgyJob;
 use App\Jobs\DispatchN8nWebhookJob;
-use App\Models\Ai\AiEvent;
 use App\Models\Ai\AiSetting;
 use App\Services\N8n\ShiftScheduleService;
 use Illuminate\Support\Facades\Schedule;
 use Symfony\Component\Process\Process;
 
 /**
- * KIUQ Autonomous 24-Hour Shift Schedule (Asia/Phnom_Penh, UTC+7):
- *   - Day Shift:    07:30 -> 19:30 (ACTIVE)
- *   - 2-Hour Stop:  19:30 -> 21:30 (PAUSED / COOLDOWN)
- *   - Night Shift:  21:30 -> 06:00 (ACTIVE)
- *   - Morning Rest: 06:00 -> 07:30 (PAUSED / MAINTENANCE)
+ * KIUQ Continuous 24-Hour Autonomous Shift Schedule (Asia/Phnom_Penh, UTC+7):
+ *   - Day Shift:    07:30 -> 19:30 (CONTINUOUS: finish website -> immediately start next website + hourly blogs!)
+ *   - 2-Hour Break: 19:30 -> 21:30 (GRACEFUL PAUSE: freezes any unfinished job with SIGSTOP & auto-resumes at 21:30!)
+ *   - Night Shift:  21:30 -> 06:00 (CONTINUOUS: resumes paused job first, then builds continuously until 06:00!)
+ *   - Morning Rest: 06:00 -> 07:30 (GRACEFUL PAUSE: freezes unfinished job & auto-resumes at 07:30!)
+ *   - AI Limit Guard: Immediately auto-stops & fires CRITICAL real-time alert if AI quota/rate limit is hit!
  */
 
-// 1. Master Autonomous Terminal & Antigravity (`agy` CLI) Tick — runs every 30 minutes strictly inside active shifts
+// 1. Master Continuous Shift Loop — checks every 1 minute:
+//    - Inside active shift: resumes any break-paused job FIRST, then builds websites back-to-back until break!
+//    - Inside break window: gracefully pauses any still-running unfinished job (SIGSTOP) so it continues next shift!
 Schedule::call(function () {
     if (! AiSetting::isAutomationEnabled()) {
-        return;
-    }
-    $shift = app(ShiftScheduleService::class)->status();
-    if (! $shift['active']) {
         return;
     }
 
@@ -33,40 +30,12 @@ Schedule::call(function () {
         $proc->run();
     }
 })
-    ->everyThirtyMinutes()
+    ->everyMinute()
     ->timezone('Asia/Phnom_Penh')
-    ->name('kiuq-autonomous-agy-shift-tick')
+    ->name('kiuq-continuous-autonomous-loop')
     ->withoutOverlapping();
 
-// 2. Daily 07:30 AM Cambodia (Shift Start): Auto-create 1 unique website via Antigravity `agy` CLI
-Schedule::call(function () {
-    if (! AiSetting::isAutomationEnabled()) {
-        return;
-    }
-    if (! app(ShiftScheduleService::class)->isWithinWorkingShift()) {
-        return;
-    }
-    $today = now('Asia/Phnom_Penh')->toDateString();
-    if (AiSetting::getValue('website_factory_last_date') === $today) {
-        return;
-    }
-    $event = AiEvent::create([
-        'workflow'   => 'digital-website-auto-builder',
-        'department' => 'digital',
-        'platform'   => 'website',
-        'ref_id'     => 'daily-0730-' . $today,
-        'status'     => 'running',
-        'model'      => 'antigravity-agy-cli',
-        'created_at' => now(),
-    ]);
-    BuildWebsiteWithAgyJob::dispatch([], 'scheduler-0730', $event->id);
-})
-    ->dailyAt('07:30')
-    ->timezone('Asia/Phnom_Penh')
-    ->name('kiuq-daily-website-factory-0730')
-    ->withoutOverlapping();
-
-// 3. Daily 19:00 Cambodia (30 mins before the 19:30-21:30 2-hour break): 7-Channel Social Hub & Content Calendar
+// 2. Daily 19:00 Cambodia (30 mins before the 19:30-21:30 2-hour break): 7-Channel Social Hub & Content Calendar
 Schedule::call(function () {
     if (! AiSetting::isAutomationEnabled()) {
         return;
@@ -74,7 +43,8 @@ Schedule::call(function () {
     if (AiSetting::getValue('content_schedule_enabled', 'true') !== 'true') {
         return;
     }
-    if (! app(ShiftScheduleService::class)->isWithinWorkingShift()) {
+    $shift = app(ShiftScheduleService::class)->status();
+    if (! ($shift['active'] ?? false)) {
         return;
     }
     $now = now('Asia/Phnom_Penh');

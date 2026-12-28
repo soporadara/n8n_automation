@@ -383,6 +383,128 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
+     * GET /n8n/notifications/live — Real-Time Alerts, AI Limit Guard & Shift Pause State
+     */
+    public function notificationsLive(Request $request)
+    {
+        $sinceId = max(0, (int) $request->query('since_id', 0));
+        $notif = app(\App\Services\N8n\RealtimeNotificationService::class);
+        $shift = app(\App\Services\N8n\ShiftScheduleService::class)->status();
+        $data = $notif->latest(25, $sinceId);
+
+        $pendingReviews = AiDraft::where('department', 'digital')
+            ->whereIn('status', ['ai_draft', 'escalated'])
+            ->count();
+
+        return response()->json([
+            'ok'              => true,
+            'unread_count'    => $data['unread_count'],
+            'latest_id'       => $data['latest_id'],
+            'items'           => $data['items'],
+            'new_items'       => $data['new_items'],
+            'pending_reviews' => $pendingReviews,
+            'ai_limit_paused' => (bool) ($shift['ai_limit_paused'] ?? false),
+            'ai_limit_reason' => (string) ($shift['ai_limit_reason'] ?? ''),
+            'manual_paused'   => (bool) ($shift['manual_paused'] ?? false),
+            'paused_job'      => $shift['paused_job'] ?? null,
+            'shift'           => $shift,
+        ]);
+    }
+
+    /**
+     * POST /n8n/notifications/read-all — Mark all real-time alerts as read
+     */
+    public function markNotificationsRead(Request $request)
+    {
+        $updated = app(\App\Services\N8n\RealtimeNotificationService::class)->markAllRead();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'marked' => $updated]);
+        }
+        return back()->with('success', 'All notifications marked as read.');
+    }
+
+    /**
+     * POST /n8n/autonomous/resume-limit — Clear AI Quota Limit pause and resume continuous production
+     */
+    public function resumeFromAiLimit(Request $request)
+    {
+        app(\App\Services\N8n\RealtimeNotificationService::class)->clearAiLimitPause((string) ($request->user()?->email ?? 'user'));
+        AiSetting::setValue('autonomous_manual_paused', 'false', (string) ($request->user()?->email ?? 'user'));
+
+        $runner = base_path('scripts/kiuq-autonomous-runner.sh');
+        if (is_executable($runner)) {
+            $proc = new \Symfony\Component\Process\Process([$runner, 'resume'], base_path(), [
+                'HOME' => getenv('HOME') ?: '/Users/soporadararin',
+                'PATH' => (getenv('HOME') ?: '/Users/soporadararin') . '/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',
+                'TZ'   => 'Asia/Phnom_Penh',
+            ]);
+            $proc->setTimeout(15);
+            $proc->run();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'AI limit cleared and shift resumed.']);
+        }
+        return back()->with('success', 'AI limit cleared — continuous autonomous shift has resumed!');
+    }
+
+    /**
+     * POST /n8n/autonomous/pause-toggle — Gracefully pause (SIGSTOP) or resume current shift
+     */
+    public function toggleShiftPause(Request $request)
+    {
+        $currentlyPaused = AiSetting::getValue('autonomous_manual_paused', 'false') === 'true';
+        $cmdAction = $currentlyPaused ? 'resume' : 'pause';
+
+        $runner = base_path('scripts/kiuq-autonomous-runner.sh');
+        if (is_executable($runner)) {
+            $proc = new \Symfony\Component\Process\Process([$runner, $cmdAction], base_path(), [
+                'HOME' => getenv('HOME') ?: '/Users/soporadararin',
+                'PATH' => (getenv('HOME') ?: '/Users/soporadararin') . '/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',
+                'TZ'   => 'Asia/Phnom_Penh',
+            ]);
+            $proc->setTimeout(15);
+            $proc->run();
+        }
+
+        $msg = $currentlyPaused
+            ? 'Autonomous shift resumed — continuing paused work and continuous builds!'
+            : 'Autonomous shift paused cleanly — in-progress work frozen and ready to continue anytime.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'paused' => ! $currentlyPaused, 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * POST /n8n/reviews/clear — Clear all pending items in the Review Queue
+     */
+    public function clearReviews(Request $request)
+    {
+        $cleared = AiDraft::where('department', 'digital')
+            ->whereIn('status', ['ai_draft', 'escalated'])
+            ->update([
+                'status'      => 'approved',
+                'needs_human' => false,
+                'reviewed_at' => now(),
+                'reviewed_by' => $request->user()?->id,
+            ]);
+
+        app(\App\Services\N8n\RealtimeNotificationService::class)->notify(
+            'info',
+            'system',
+            '🧹 Review Queue Cleared',
+            "Cleared {$cleared} pending review items. All generated websites & blogs remain saved in File Manager and SEO Blogs.",
+            '/n8n/reviews',
+            'View Queue'
+        );
+
+        return redirect()->route('n8n.reviews')
+            ->with('success', "Cleared {$cleared} pending items from Review Queue.");
+    }
+
+    /**
      * 2. n8n -> AI Drafts & Reviews (Approve / Edit / Reject with Maker != Checker)
      */
     public function reviews(Request $request): View
@@ -990,13 +1112,17 @@ class N8nWorkspaceController extends Controller
         $runs = $events
             ->map(function (AiEvent $e) use ($draftsByEvent, $draftsByRef, $builder, &$manifestMemo) {
                 $done = in_array($e->status, ['drafted', 'completed', 'approved'], true) && $e->qc_passed !== false;
-                $failed = $e->qc_passed === false || in_array($e->status, ['qc_failed', 'error', 'failed', 'escalated'], true);
+                $pausedBreak = $e->status === 'paused_break';
+                $failed = ! $pausedBreak && ($e->qc_passed === false || in_array($e->status, ['qc_failed', 'error', 'failed', 'escalated'], true));
                 $ageSeconds = $e->created_at ? max(0, (int) $e->created_at->diffInSeconds(now())) : 0;
                 $isAgy = str_contains((string) $e->model, 'agy');
 
                 if ($done) {
                     $progress = 100;
                     $stage = 'Completed & QC Passed';
+                } elseif ($pausedBreak) {
+                    $progress = min(90, max(15, (int) floor(($ageSeconds / 180) * 90)));
+                    $stage = '⏸ Paused for Break — Auto-Continues Next Shift';
                 } elseif ($failed) {
                     $progress = 100;
                     $stage = $e->status === 'escalated' ? 'Escalated to Human' : 'QC Flag / Error';

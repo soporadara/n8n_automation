@@ -284,6 +284,11 @@ class AgyCliService
             $valid = $hasDistBuild || ($entryFile !== null && strlen($htmlContent) > 1500 && str_contains(strtolower($htmlContent), '<html'));
 
             if (! $process->isSuccessful() || ! $valid) {
+                $combinedErr = trim($process->getErrorOutput() . "\n" . $process->getOutput());
+                $notif = app(RealtimeNotificationService::class);
+                if ($limitReason = $notif->detectAiLimit($combinedErr)) {
+                    $notif->triggerAiLimitPause($limitReason, 'agy-website-builder');
+                }
                 Log::warning('AgyCliService build incomplete — falling back cleanly', [
                     'exit_code' => $process->getExitCode(),
                     'valid'     => $valid,
@@ -351,11 +356,20 @@ class AgyCliService
             $process->run();
 
             if (! $process->isSuccessful()) {
-                return ['ok' => false, 'output' => '', 'reason' => trim($process->getErrorOutput()) ?: 'agy CLI failed'];
+                $errOut = trim($process->getErrorOutput() . "\n" . $process->getOutput()) ?: 'agy CLI failed';
+                $notif = app(RealtimeNotificationService::class);
+                if ($limitReason = $notif->detectAiLimit($errOut)) {
+                    $notif->triggerAiLimitPause($limitReason, 'agy-cli');
+                }
+                return ['ok' => false, 'output' => '', 'reason' => $errOut];
             }
 
             return ['ok' => true, 'output' => trim($process->getOutput()), 'reason' => null];
         } catch (\Throwable $e) {
+            $notif = app(RealtimeNotificationService::class);
+            if ($limitReason = $notif->detectAiLimit($e->getMessage())) {
+                $notif->triggerAiLimitPause($limitReason, 'agy-cli');
+            }
             return ['ok' => false, 'output' => '', 'reason' => $e->getMessage()];
         }
     }
