@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ $docTitle }} — Official TYPHON Editorial Doc</title>
+    <title>{{ $docTitle }} — kiuQ Official Editorial Doc</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=4">
     @if(!empty($metaDescription))
         <meta name="description" content="{{ $metaDescription }}" />
     @endif
@@ -18,7 +19,12 @@
         $wordCount = str_word_count(strip_tags((string) $renderedHtml));
         $readMin = (int) ($meta['reading_time_min'] ?? max(1, (int) round($wordCount / 210)));
         $imageSlots = is_array($meta['image_slots'] ?? null) ? $meta['image_slots'] : (is_array($meta['image_prompts'] ?? null) ? $meta['image_prompts'] : []);
-        $internalLinks = is_array($meta['internal_links'] ?? null) ? $meta['internal_links'] : [];
+        $primaryKeyword = (string) ($meta['primary_keyword'] ?? $meta['keyword'] ?? '');
+        $secondaryKeywords = is_array($meta['secondary_keywords'] ?? null) ? $meta['secondary_keywords'] : [];
+        $contentAngle = (string) ($meta['content_angle'] ?? '');
+        // Clean out any unwanted inline links or hardcoded hosting-link lines for pure link-free editorial output
+        $cleanBlogHtml = preg_replace('/<div[^>]*class="[^"]*hosting-link-line[^"]*"[^>]*>[\s\S]*?<\/div>/i', '', (string) $renderedHtml);
+        $cleanBlogHtml = preg_replace('/<a\b[^>]*>(.*?)<\/a>/is', '$1', (string) $cleanBlogHtml);
     @endphp
     <style>
         :root {
@@ -181,23 +187,26 @@
         </header>
 
         <div class="art-body-wrap">
-            <div id="wp-article-body" class="prose">
-                {!! $renderedHtml !!}
-            </div>
-
-            @if(!empty($internalLinks))
-                <aside class="cluster-panel">
-                    <h3>🔗 Official Pillar / Support Internal Link Map</h3>
-                    <ul class="cluster-list">
-                        @foreach($internalLinks as $lnk)
-                            <li>
-                                <strong style="text-transform:uppercase;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--forest);">[{{ $lnk['type'] ?? 'link' }}]</strong>
-                                {{ $lnk['anchor'] ?? '' }} → <a href="{{ $lnk['url'] ?? '#' }}" target="_blank" style="color:#1d4ed8;">{{ $lnk['url'] ?? '' }}</a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </aside>
+            @if($primaryKeyword !== '' || !empty($secondaryKeywords) || $contentAngle !== '')
+                <div style="margin-bottom:24px;padding:16px 20px;border-radius:12px;background:#f8fbf9;border:1px solid #c8ddd0;font-size:13px;">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--forest);margin-bottom:6px;">
+                        Keyword &amp; Content Research Brief
+                    </div>
+                    @if($primaryKeyword !== '')
+                        <div style="margin-bottom:4px;"><strong>Primary Keyword:</strong> {{ $primaryKeyword }}</div>
+                    @endif
+                    @if(!empty($secondaryKeywords))
+                        <div style="margin-bottom:4px;"><strong>Related Keywords:</strong> {{ implode(' · ', array_slice($secondaryKeywords, 0, 6)) }}</div>
+                    @endif
+                    @if($contentAngle !== '')
+                        <div><strong>Editorial Angle:</strong> {{ $contentAngle }}</div>
+                    @endif
+                </div>
             @endif
+
+            <div id="wp-article-body" class="prose">
+                {!! $cleanBlogHtml !!}
+            </div>
         </div>
     </article>
 

@@ -15,10 +15,24 @@
 @endphp
 
 <style>
+    @keyframes kiuqAuraShift {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+    }
+    @keyframes kiuqFadeUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .kiuq-fade-up {
+        animation: kiuqFadeUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
     .n8n-hero {
+        position: relative; overflow: hidden;
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
         padding: 16px 22px; border-radius: 20px; margin-bottom: 18px;
-        background: linear-gradient(135deg, #0b1120 0%, #161d31 55%, #2a121d 100%);
+        background: linear-gradient(125deg, #0b1120 0%, #161d31 45%, #311020 75%, #0f172a 100%);
+        background-size: 220% 220%;
+        animation: kiuqAuraShift 12s ease infinite;
         color: #ffffff; box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.55);
         border: 1px solid rgba(255, 255, 255, 0.09);
     }
@@ -35,27 +49,40 @@
         background: rgba(148, 163, 184, 0.16); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.3);
     }
     .n8n-btn-primary {
+        position: relative; overflow: hidden;
         display: inline-flex; align-items: center; gap: 6px;
         padding: 8px 16px; border-radius: 11px; font-size: 12.5px; font-weight: 700;
         background: linear-gradient(135deg, #ef4444 0%, #dc2626 55%, #e11d48 100%);
         color: #ffffff !important; border: none; cursor: pointer; text-decoration: none;
-        box-shadow: 0 6px 16px -3px rgba(225, 29, 72, 0.48); transition: transform 0.14s, box-shadow 0.14s, filter 0.14s;
+        box-shadow: 0 6px 16px -3px rgba(225, 29, 72, 0.48); transition: transform 0.16s cubic-bezier(0.22,1,0.36,1), box-shadow 0.16s, filter 0.16s;
     }
-    .n8n-btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 10px 22px -4px rgba(225, 29, 72, 0.62); }
+    .n8n-btn-primary::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,0.28) 50%, transparent 75%);
+        transform: translateX(-120%); transition: transform 520ms ease;
+        pointer-events: none;
+    }
+    .n8n-btn-primary:hover::after { transform: translateX(120%); }
+    .n8n-btn-primary:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 12px 24px -5px rgba(225, 29, 72, 0.65); }
     .n8n-btn-secondary {
         display: inline-flex; align-items: center; gap: 6px;
         padding: 7px 13px; border-radius: 10px; font-size: 12px; font-weight: 700;
         background: #ffffff; color: #1e293b !important; border: 1px solid #cbd5e1;
-        cursor: pointer; text-decoration: none; transition: all 0.12s;
+        cursor: pointer; text-decoration: none; transition: transform 0.14s, background 0.14s, border-color 0.14s;
     }
-    .n8n-btn-secondary:hover { background: #f8fafc; border-color: #94a3b8; }
+    .n8n-btn-secondary:hover { transform: translateY(-1px); background: #f8fafc; border-color: #94a3b8; }
     html.dark .n8n-btn-secondary { background: #1e293b; color: #f1f5f9 !important; border-color: #334155; }
-    html.dark .n8n-btn-secondary:hover { background: #334155; }
+    html.dark .n8n-btn-secondary:hover { background: #334155; border-color: #475569; }
     .n8n-card {
         border-radius: 18px; border: 1px solid #e2e8f0; background: #ffffff;
         box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08);
+        transition: border-color 180ms ease, box-shadow 200ms ease, transform 180ms ease;
+    }
+    .n8n-card:hover {
+        box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.14);
     }
     html.dark .n8n-card { border-color: #1e293b; background: #0f172a; }
+    html.dark .n8n-card:hover { border-color: rgba(244, 63, 94, 0.25); box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.55); }
     .n8n-kpi-tile {
         padding: 14px 16px; border-radius: 14px; border: 1px solid #e2e8f0; background: #f8fafc;
         transition: transform 0.12s, border-color 0.12s;

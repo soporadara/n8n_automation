@@ -763,6 +763,37 @@ class N8nWorkspaceController extends Controller
         $domain = trim((string) ($validated['domain'] ?? '')) ?: 'new-machinery-site.com';
         $url = trim((string) ($validated['url'] ?? '')) ?: 'https://typhonmachinery.com';
 
+        // Route Blog launches straight into our Standard 9-Step Editorial Blog Writer (Find Content -> Keyword Idea -> Clean Link-Free Blog)
+        if ($validated['action_type'] === 'blog') {
+            $blogTopic = $topic !== '' ? $topic : 'TYPHON TERROR XVII PRO Contractor Buying & Jobsite Guide';
+            $classDigit = preg_replace('/[^0-9]/', '', $websiteClass) ?: '1';
+            $phpBin = PHP_BINARY ?: '/opt/homebrew/bin/php';
+            $scriptPath = base_path('scripts/run-agy-blog-writer.php');
+            $logDir = storage_path('logs/autonomous');
+            if (! is_dir($logDir)) {
+                @mkdir($logDir, 0775, true);
+            }
+            $logFile = $logDir . '/agy-blog-' . now('Asia/Phnom_Penh')->format('Ymd-His') . '.log';
+            $home = getenv('HOME') ?: '/Users/soporadararin';
+            $cmd = sprintf(
+                'HOME=%s PATH=%s nohup %s %s %s %s %s %s %s > %s 2>&1 &',
+                escapeshellarg($home),
+                escapeshellarg($home . '/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'),
+                escapeshellarg($phpBin),
+                escapeshellarg($scriptPath),
+                escapeshellarg($blogTopic),
+                escapeshellarg($website),
+                escapeshellarg('pillar'),
+                escapeshellarg($keyword),
+                escapeshellarg($classDigit),
+                escapeshellarg($logFile)
+            );
+            @shell_exec($cmd);
+
+            return redirect()->route('n8n.monitor')
+                ->with('status', "✍️ Launched Standard 9-Step Blog Pipeline (Find Content → Keyword Idea → Write): \"{$blogTopic}\". Watch live progress below!");
+        }
+
         [$webhookPath, $payload, $label] = match ($validated['action_type']) {
             'blog' => [
                 'blog-brief',

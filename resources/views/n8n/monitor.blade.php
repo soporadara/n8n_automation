@@ -226,19 +226,19 @@
                 ]
             },
             blog: {
-                label: 'SEO Blog & Google Docs Pipeline (9 Stages)',
+                label: 'Standard SEO Blog Pipeline (9 Stages)',
                 icon: '📝',
                 accent: '#8b5cf6',
                 nodes: [
-                    { code: '01', icon: '🔑', title: 'Topic & Idempotency', sub: 'SHA-256 Key + Deduplication', detail: 'Validates webhook secret and generates deterministic idempotency key to prevent duplicate Docs/drafts.' },
-                    { code: '02', icon: '⚙️', title: 'Fetch Verified SKU Specs', sub: 'Load Catalog Model Data', detail: 'Pulls verified operating weight, engine, and attachments so AI never invents technical claims.' },
-                    { code: '03', icon: '✍️', title: 'Contractor H2 Sections', sub: 'Practical Prose + Bulleted Specs', detail: 'Writes field-tested contractor guide matching the Stone Crusher editorial style with zero hype.' },
-                    { code: '04', icon: '📌', title: 'Key Takeaways & FAQs', sub: 'Callouts, Conclusion & 4-6 Q&As', detail: 'Adds Key Takeaway: callouts in every section, Conclusion summary, and practical FAQ answers.' },
-                    { code: '05', icon: '🖼️', title: '3 Product Image Prompts', sub: 'Hero SKU, Jobsite & Detail Shot', detail: 'Generates 3 exact product-attached image prompts and injects inline [[IMAGE_*]] placeholders.' },
-                    { code: '06', icon: '🛡️', title: 'Strict JSON & HTML QC', sub: 'Schema Check + No Unsafe Script', detail: 'Validates against blog-with-images.schema.json, title <=65 chars, meta 80-160 chars, and clean HTML.' },
-                    { code: '07', icon: '📄', title: 'Google Docs & Drive', sub: 'Single Doc or Multi-Tab Batch', detail: 'Archives formatted blog + 3 image prompts appendix into Google Drive folder / multi-tab Google Doc.' },
-                    { code: '08', icon: '🌐', title: 'WordPress Draft Adapter', sub: 'Upload Media + Status: Draft First', detail: 'Prepares WordPress REST draft post with featured/inline media (never auto-publishes without review).' },
-                    { code: '09', icon: '✅', title: 'Review Queue & .docx', sub: 'Human Approve / Edit Ready', detail: 'Delivers formatted Doc viewer + downloadable .docx to Digital AI Hub Review Queue.' }
+                    { code: '01', icon: '🔎', title: 'Find Content & Angles', sub: 'Research Catalog & Industry Topics', detail: 'Scans live machinery catalog, contractor pain points, and recent topics to pick high-value content angles.' },
+                    { code: '02', icon: '💡', title: 'Idea & Keyword Discovery', sub: 'Primary Keyword + Search Intent', detail: 'Selects primary keyword, secondary long-tail terms, search intent, and Pillar vs Support blog role.' },
+                    { code: '03', icon: '🗂️', title: 'Standard Blog Outline', sub: '6–7 H2 Sections + Contractor Story', detail: 'Structures H1 title, 3-paragraph jobsite intro, 6–7 practical H2 sections, scenario, conclusion, and 4–5 FAQs.' },
+                    { code: '04', icon: '⚙️', title: 'Verified SKU & Specs', sub: 'Pull Live Ecwid #80100025 Data', detail: 'Loads verified operating weight, engine model, hydraulics, and pricing so technical facts are 100% accurate.' },
+                    { code: '05', icon: '✍️', title: 'Write Official Prose', sub: '1,500–2,200 Words + Key Takeaways', detail: 'Writes practical, safety-aware contractor prose with bold Key takeaway: callouts at the end of every H2.' },
+                    { code: '06', icon: '🖼️', title: '3 Product Image Prompts', sub: 'Hero, Jobsite In-Use & Detail Shot', detail: 'Generates 3 copyable photorealistic image prompts positioned under H1, H2 #2, and H2 #5.' },
+                    { code: '07', icon: '🛡️', title: 'Clean Quality Check', sub: 'No Unwanted Links · Zero Hype', detail: 'Strips unwanted links/URLs, validates clean HTML structure, checks word count and FAQ completeness.' },
+                    { code: '08', icon: '📄', title: 'Save Doc & .docx Pack', sub: 'Google Docs + Downloadable .docx', detail: 'Saves formatted Editorial Doc with research brief, copyable prompts, and instant WordPress/.docx export.' },
+                    { code: '09', icon: '✅', title: 'Team Ready & Alert', sub: 'Live in Blogs Hub + Notification', detail: 'Publishes cleanly into SEO Blogs Studio and fires a real-time team notification alert.' }
                 ]
             },
             smm: {

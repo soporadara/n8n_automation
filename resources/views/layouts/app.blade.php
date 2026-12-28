@@ -166,13 +166,32 @@
             text-decoration: none;
         }
         .nav-pill:hover {
-            background: rgba(255,255,255,0.08);
+            background: rgba(255,255,255,0.09);
             color: #ffffff;
+            transform: translateX(3px);
+        }
+        .nav-pill:hover svg {
+            transform: scale(1.1);
+            transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes kiuqActiveGlow {
+            0%, 100% { box-shadow: 0 8px 20px -4px rgba(239, 68, 68, 0.45); }
+            50% { box-shadow: 0 10px 26px -3px rgba(239, 68, 68, 0.72); }
+        }
+        @keyframes kiuqPageIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .kiuq-page-enter {
+            animation: kiuqPageIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .nav-pill.active {
-            background: linear-gradient(135deg, rgba(244,63,94,0.94), rgba(249,115,22,0.9));
+            background: linear-gradient(135deg, rgba(239,68,68,0.96), rgba(225,29,72,0.94));
             color: #ffffff;
-            box-shadow: 0 8px 20px -4px rgba(244,63,94,0.38);
+            animation: kiuqActiveGlow 2.8s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
         .nav-group-btn {
             width: 100%;
@@ -531,7 +550,7 @@
         </div>
 
         <!-- Page Content -->
-        <main class="flex-1 w-full @yield('main_class', 'p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto')">
+        <main class="flex-1 w-full kiuq-page-enter @yield('main_class', 'p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto')">
             @if(session('success'))
                 <div class="mb-5 px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-sm font-medium">
                     {{ session('success') }}
