@@ -236,6 +236,16 @@ class AiWebsiteBuilderService
         ];
         File::put($outDir . '/manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
+        // Automatically run 6-stage Website QC & Self-Healing Auto-Fix immediately after every build!
+        try {
+            $qcReport = app(WebsiteQcAutoFixService::class)->auditAndAutoFix($slug, $actorId);
+            $manifest['qc_passed'] = $qcReport['ok'] ?? true;
+            $manifest['qc_score'] = $qcReport['score'] ?? 100;
+            $manifest['qc_auto_fixes'] = $qcReport['fixes_applied'] ?? [];
+        } catch (\Throwable) {
+            // Keep build non-blocking if QC throws unexpectedly
+        }
+
         AiSetting::setValue('website_factory_last_date', $today, $actorId);
         AiSetting::setValue('website_factory_last_slug', $slug, $actorId);
 

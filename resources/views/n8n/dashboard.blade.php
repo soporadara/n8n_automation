@@ -202,6 +202,13 @@
                         ✍ Write Next Pro Blog (BG)
                     </button>
                 </form>
+                <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
+                    @csrf
+                    <input type="hidden" name="action" value="qc-all">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-[11.5px] font-extrabold bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-400/40 transition cursor-pointer">
+                        🔍 Auto-QC &amp; Fix All Sites
+                    </button>
+                </form>
             </div>
         </div>
 

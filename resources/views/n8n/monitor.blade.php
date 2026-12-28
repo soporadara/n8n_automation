@@ -755,15 +755,17 @@
                  style="background:rgba(15,23,42,0.58);">
                 <div class="flex items-center gap-3.5 min-w-0 flex-1">
                     <div class="px-3.5 py-1.5 rounded-xl shrink-0 text-center"
-                         :style="(overallPercent() >= 100 && !activeRun()?.failed)
-                            ? 'background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);'
-                            : 'background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);'">
+                         :style="!activeRun() && !replaying
+                            ? 'background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.3);'
+                            : ((overallPercent() >= 100 && !activeRun()?.failed)
+                                ? 'background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);'
+                                : 'background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);')">
                         <div class="text-lg sm:text-xl font-black font-mono leading-none"
-                             :style="(overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#34d399;' : 'color:#fb7185;'"
+                             :style="!activeRun() && !replaying ? 'color:#94a3b8;' : ((overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#34d399;' : 'color:#fb7185;')"
                              x-text="overallPercent() + '%'">0%</div>
                         <div class="text-[9px] font-extrabold uppercase tracking-wider mt-0.5"
-                             :style="(overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#6ee7b7;' : 'color:#fda4af;'"
-                             x-text="activeRun()?.failed ? 'Stopped' : (overallPercent() >= 100 ? 'Finished' : 'Working')">Overall</div>
+                             :style="!activeRun() && !replaying ? 'color:#94a3b8;' : ((overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#6ee7b7;' : 'color:#fda4af;')"
+                             x-text="!activeRun() && !replaying ? 'Ready' : (activeRun()?.failed ? 'Stopped' : (overallPercent() >= 100 ? 'Finished' : 'Working'))">Ready</div>
                     </div>
 
                     <div class="min-w-0 flex-1">

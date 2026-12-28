@@ -341,6 +341,13 @@ class N8nWorkspaceController extends Controller
     public function triggerAutonomousShift(Request $request): RedirectResponse
     {
         $action = (string) $request->input('action', 'tick');
+        if ($action === 'qc-all') {
+            $results = app(\App\Services\N8n\WebsiteQcAutoFixService::class)->auditAndAutoFixAll((string) ($request->user()?->id ?? '1'));
+            $fixedCount = collect($results)->sum(fn ($r) => count($r['fixes_applied'] ?? []));
+            $passedCount = collect($results)->where('ok', true)->count();
+            return redirect()->route('n8n.monitor')
+                ->with('status', "Auto-QC checked " . count($results) . " websites ({$passedCount} passed · {$fixedCount} auto-fixes applied & re-zipped).");
+        }
         if (! in_array($action, ['tick', 'write-blog', 'build-website'], true)) {
             $action = 'tick';
         }
