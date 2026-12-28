@@ -183,6 +183,8 @@
         searchQuery: '',
         selectedRunId: null,
         selectedNodeIdx: null,
+        selectedByPart: {},
+        selectedNodeKey: null,
         fullscreen: false,
         showRunsRail: localStorage.getItem('im-monitor-runs-rail') === '1',
         waterFlowOn: localStorage.getItem('im-monitor-water-flow') !== '0',
@@ -397,6 +399,144 @@
             return this.blueprints[this.activeBlueprintKey()] || this.blueprints.website;
         },
 
+        partRuns(key) {
+            let list = this.runs.filter(r => (r.category || 'product') === key);
+            if (this.statusFilter === 'running') list = list.filter(r => r.running);
+            else if (this.statusFilter === 'done') list = list.filter(r => r.done);
+            else if (this.statusFilter === 'failed') list = list.filter(r => r.failed);
+            return list;
+        },
+
+        partRun(key) {
+            const list = this.partRuns(key);
+            const chosenId = this.selectedByPart[key];
+            if (chosenId) {
+                const found = list.find(r => String(r.id) === String(chosenId));
+                if (found) return found;
+            }
+            const running = list.find(r => r.running);
+            if (running) return running;
+            return list[0] || null;
+        },
+
+        visibleParts() {
+            const order = ['website', 'qc', 'blog', 'smm', 'creative', 'product'];
+            const keys = this.workflowFilter === 'all'
+                ? order.slice().sort((a, b) => {
+                    const ra = this.partRuns(a), rb = this.partRuns(b);
+                    const aRun = ra.some(r => r.running) ? 2 : (ra.length > 0 ? 1 : 0);
+                    const bRun = rb.some(r => r.running) ? 2 : (rb.length > 0 ? 1 : 0);
+                    return bRun - aRun;
+                })
+                : [this.workflowFilter];
+            return keys.filter(k => !!this.blueprints[k]).map((key, idx) => ({
+                num: String(idx + 1).padStart(2, '0'),
+                key,
+                bp: this.blueprints[key],
+                runs: this.partRuns(key),
+                run: this.partRun(key),
+            }));
+        },
+
+        partRows(bp) {
+            const nodes = bp.nodes;
+            const rows = [];
+            for (let i = 0; i < nodes.length; i += 3) {
+                const rIdx = rows.length;
+                const reversed = (rIdx % 2 === 1);
+                const slice = nodes.slice(i, i + 3).map((node, offset) => ({ node, idx: i + offset }));
+                if (reversed) slice.reverse();
+                rows.push({ rIdx, startIndex: i, endIndex: i + slice.length - 1, reversed, cells: slice });
+            }
+            return rows;
+        },
+
+        partLiveAnimating(r) {
+            if (!this.waterFlowOn) return false;
+            if (this.replaying) return true;
+            return !!(r && r.running);
+        },
+
+        partOverallPercent(bp, r) {
+            const total = bp.nodes.length;
+            if (this.replaying) return Math.min(100, Math.max(0, Math.round(this.replayPct)));
+            if (!r) return 0;
+            if (r.done && !r.failed) return 100;
+            if (r.failed) {
+                const failAt = Math.min(total, Math.max(2, r.active_step || (total - 1)));
+                return Math.max(1, Math.min(95, Math.round(((failAt - 1) / total) * 100)));
+            }
+            const isAgy = String(r.model || '').includes('agy');
+            const expectedSec = isAgy ? 180 : 18;
+            const elapsed = Math.max(0, Number(r.age_seconds || 0) + this.liveFrac);
+            const smoothPct = Math.min(99, Math.max(1, Math.floor((elapsed / expectedSec) * 99)));
+            return Math.max(Number(r.progress || 1), smoothPct);
+        },
+
+        partLastProgressIdx(bp, r) {
+            const total = bp.nodes.length;
+            if (this.replaying) return Math.min(total - 1, Math.max(0, Math.floor((this.replayPct / 100) * total)));
+            if (!r) return -1;
+            if (r.done && !r.failed) return total - 1;
+            if (r.failed) return Math.min(total - 1, Math.max(1, (r.active_step || total - 1) - 1));
+            const pct = this.partOverallPercent(bp, r);
+            return Math.min(total - 1, Math.max(0, Math.floor((pct / 100) * total)));
+        },
+
+        partNodeState(bp, r, idx) {
+            const stepNum = idx + 1;
+            const total = bp.nodes.length;
+            if (this.replaying) {
+                if (this.replayPct >= 100) return 'done';
+                const curIdx = Math.min(total - 1, Math.floor((this.replayPct / 100) * total));
+                if (idx < curIdx) return 'done';
+                if (idx === curIdx) return 'active';
+                return 'pending';
+            }
+            if (!r) return 'pending';
+            if (r.done && !r.failed) return 'done';
+            if (r.failed) {
+                const failAt = Math.min(total, Math.max(2, r.active_step || (total - 1)));
+                if (stepNum < failAt) return 'done';
+                if (stepNum === failAt) return 'failed';
+                return 'pending';
+            }
+            const pct = this.partOverallPercent(bp, r);
+            const curIdx = Math.min(total - 1, Math.floor((pct / 100) * total));
+            if (idx < curIdx) return 'done';
+            if (idx === curIdx) return 'active';
+            return 'pending';
+        },
+
+        partNodePercent(bp, r, idx) {
+            const st = this.partNodeState(bp, r, idx);
+            if (st === 'done') return 100;
+            if (st === 'failed' || st === 'pending') return 0;
+            const total = bp.nodes.length;
+            const slice = 100 / total;
+            const pct = this.replaying ? this.replayPct : this.partOverallPercent(bp, r);
+            return Math.max(1, Math.min(99, Math.round(((pct - idx * slice) / slice) * 100)));
+        },
+
+        partEdgeState(bp, r, leftIdx, rightIdx) {
+            const left = this.partNodeState(bp, r, leftIdx);
+            const right = this.partNodeState(bp, r, rightIdx);
+            if (left === 'done' && right === 'done') return 'done';
+            if (left === 'done' && right === 'active') return 'active';
+            if (left === 'done' && right === 'failed') return 'failed';
+            return 'pending';
+        },
+
+        partHEdgeState(bp, r, row, cIdx) {
+            const leftIdx = row.cells[cIdx].idx;
+            const rightIdx = row.cells[cIdx + 1].idx;
+            return this.partEdgeState(bp, r, Math.min(leftIdx, rightIdx), Math.max(leftIdx, rightIdx));
+        },
+
+        partVEdgeState(bp, r, row) {
+            return this.partEdgeState(bp, r, row.endIndex, row.endIndex + 1);
+        },
+
         nodeRows() {
             const nodes = this.activeBlueprint().nodes;
             const rows = [];
@@ -534,6 +674,9 @@
         selectRun(run) {
             this.stopReplay();
             this.selectedRunId = run.id;
+            if (run && run.category) {
+                this.selectedByPart[run.category] = run.id;
+            }
             this.selectedNodeIdx = null;
         },
 
@@ -748,199 +891,255 @@
             </div>
         </aside>
 
-        <!-- RIGHT: Full-Width Long Serpentine Liquid-Flow Workflow Canvas -->
+        <!-- RIGHT: Scrollable Multi-Part Workflow Canvas (All Workflows shows every pipeline part vertically!) -->
         <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
-            <!-- Overall Progress & Percentage HUD Bar -->
-            <div class="shrink-0 px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-4"
-                 style="background:rgba(15,23,42,0.58);">
-                <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div class="px-3.5 py-1.5 rounded-xl shrink-0 text-center"
-                         :style="!activeRun() && !replaying
-                            ? 'background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.3);'
-                            : ((overallPercent() >= 100 && !activeRun()?.failed)
-                                ? 'background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);'
-                                : 'background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);')">
-                        <div class="text-lg sm:text-xl font-black font-mono leading-none"
-                             :style="!activeRun() && !replaying ? 'color:#94a3b8;' : ((overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#34d399;' : 'color:#fb7185;')"
-                             x-text="overallPercent() + '%'">0%</div>
-                        <div class="text-[9px] font-extrabold uppercase tracking-wider mt-0.5"
-                             :style="!activeRun() && !replaying ? 'color:#94a3b8;' : ((overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#6ee7b7;' : 'color:#fda4af;')"
-                             x-text="!activeRun() && !replaying ? 'Ready' : (activeRun()?.failed ? 'Stopped' : (overallPercent() >= 100 ? 'Finished' : 'Working'))">Ready</div>
-                    </div>
+            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-7 py-5">
+                <div class="max-w-[1440px] mx-auto space-y-7">
+                    <template x-for="part in visibleParts()" :key="'part-' + part.key">
+                        <section class="rounded-2xl border border-white/10 overflow-hidden shadow-xl"
+                                 style="background:rgba(15,23,42,0.48);">
+                            <!-- Part Header + Per-Part Run Selector + Overall 0-100% HUD + Action Buttons -->
+                            <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3.5"
+                                 style="background:rgba(15,23,42,0.72);">
+                                <div class="flex items-center gap-3 min-w-0 flex-1">
+                                    <!-- Overall 0-100% Badge for this Part -->
+                                    <div class="px-3.5 py-1.5 rounded-xl shrink-0 text-center"
+                                         :style="!part.run && !replaying
+                                            ? 'background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.3);'
+                                            : ((partOverallPercent(part.bp, part.run) >= 100 && !part.run?.failed)
+                                                ? 'background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);'
+                                                : 'background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);')">
+                                        <div class="text-lg font-black font-mono leading-none"
+                                             :style="!part.run && !replaying ? 'color:#94a3b8;' : ((partOverallPercent(part.bp, part.run) >= 100 && !part.run?.failed) ? 'color:#34d399;' : 'color:#fb7185;')"
+                                             x-text="partOverallPercent(part.bp, part.run) + '%'">0%</div>
+                                        <div class="text-[8.5px] font-extrabold uppercase tracking-wider mt-0.5"
+                                             :style="!part.run && !replaying ? 'color:#94a3b8;' : ((partOverallPercent(part.bp, part.run) >= 100 && !part.run?.failed) ? 'color:#6ee7b7;' : 'color:#fda4af;')"
+                                             x-text="!part.run && !replaying ? 'Ready' : (part.run?.failed ? 'Stopped' : (partOverallPercent(part.bp, part.run) >= 100 ? 'Finished' : 'Working'))">Ready</div>
+                                    </div>
 
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-2 mb-1">
-                            <div class="text-xs sm:text-sm font-extrabold text-white truncate">
-                                <span x-text="activeRun() ? activeRun().ref_id : activeBlueprint().label"></span>
-                                <span class="text-slate-400 font-normal text-xs ml-1.5" x-text="replaying ? '· Live Step Replay' : (activeRun() ? ('· ' + activeRun().stage) : '· Ready')"></span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-black uppercase bg-white/10 text-slate-200 shrink-0"
+                                                      x-show="workflowFilter === 'all'"
+                                                      x-text="'PART ' + part.num"></span>
+                                                <span class="text-sm" x-text="part.bp.icon"></span>
+                                                <span class="text-xs sm:text-sm font-extrabold text-white truncate" x-text="part.bp.label"></span>
+                                                <span class="text-[11px] font-mono text-slate-400 shrink-0" x-text="'(' + part.runs.length + ' runs)'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <select x-show="part.runs.length > 0"
+                                                        :value="part.run ? part.run.id : ''"
+                                                        @change="selectedByPart[part.key] = $event.target.value"
+                                                        class="text-[11px] font-semibold bg-slate-900 text-slate-100 border border-white/15 rounded-lg px-2.5 py-1 max-w-[230px] focus:outline-none focus:border-rose-400">
+                                                    <template x-for="r in part.runs.slice(0, 15)" :key="'opt-' + part.key + '-' + r.id">
+                                                        <option :value="r.id" x-text="r.ref_id + ' (' + partOverallPercent(part.bp, r) + '%)'"></option>
+                                                    </template>
+                                                </select>
+                                                <span class="text-[11px] font-mono text-slate-300" x-show="part.run" x-text="liveSeconds(part.run)"></span>
+                                            </div>
+                                        </div>
+                                        <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,0.09);">
+                                            <div class="h-full rounded-full transition-all duration-300"
+                                                 :class="partLiveAnimating(part.run) ? 'im-bar-shimmer' : ''"
+                                                 :style="'width:' + partOverallPercent(part.bp, part.run) + '%;background:' + (part.run?.failed ? '#dc2626' : (partOverallPercent(part.bp, part.run) >= 100 ? 'linear-gradient(90deg,#ef4444,#10b981)' : 'linear-gradient(90deg,#dc2626,#fb7185)')) + ';'"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Per-Part Output Action Buttons -->
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    <template x-if="part.run && part.run.preview_url">
+                                        <a :href="part.run.preview_url" target="_blank" rel="noopener" style="background:#059669;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">🌐 Live Preview ↗</a>
+                                    </template>
+                                    <template x-if="part.run && part.run.manager_url">
+                                        <a :href="part.run.manager_url" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">📁 Files</a>
+                                    </template>
+                                    <template x-if="part.run && part.run.download_url">
+                                        <a :href="part.run.download_url" style="background:rgba(139,92,246,0.28);color:#ede9fe;border:1px solid rgba(167,139,250,0.45);text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">⬇ .zip</a>
+                                    </template>
+                                    <template x-if="part.run && part.run.doc_url">
+                                        <a :href="part.run.doc_url" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">📄 View Doc ↗</a>
+                                    </template>
+                                    <button type="button" x-show="workflowFilter === 'all'" @click="selectWorkflowFilter(part.key)"
+                                            style="background:rgba(255,255,255,0.08);color:#cbd5e1;border:1px solid rgba(255,255,255,0.14);"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer hover:text-white">Focus ↗</button>
+                                </div>
                             </div>
-                            <span class="text-xs font-mono text-slate-300 shrink-0" x-show="activeRun()" x-text="liveSeconds(activeRun()) + (activeRun()?.tokens ? ' · ' + Number(activeRun().tokens).toLocaleString() + ' tok' : '')"></span>
-                        </div>
-                        <div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,0.09);">
-                            <div class="h-full rounded-full transition-all duration-500"
-                                 :class="isLiveAnimating() ? 'im-bar-shimmer' : ''"
-                                 :style="'width:' + overallPercent() + '%;background:' + (activeRun()?.failed ? '#dc2626' : (overallPercent() >= 100 ? 'linear-gradient(90deg,#ef4444,#10b981)' : 'linear-gradient(90deg,#dc2626,#fb7185)')) + ';'"></div>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- Output Action Buttons -->
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <template x-if="activeRun() && activeRun().preview_url">
-                        <a :href="activeRun().preview_url" target="_blank" rel="noopener" style="background:#059669;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md">🌐 Live Preview ↗</a>
-                    </template>
-                    <template x-if="activeRun() && activeRun().manager_url">
-                        <a :href="activeRun().manager_url" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold">📁 File Manager</a>
-                    </template>
-                    <template x-if="activeRun() && activeRun().shop_url && activeRun().site_mode === 'ecommerce'">
-                        <a :href="activeRun().shop_url" target="_blank" rel="noopener" style="background:#2563eb;color:#fff;text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md">🛒 Shop ↗</a>
-                    </template>
-                    <template x-if="activeRun() && activeRun().download_url">
-                        <a :href="activeRun().download_url" style="background:rgba(139,92,246,0.28);color:#ede9fe;border:1px solid rgba(167,139,250,0.45);text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold">⬇ .zip</a>
-                    </template>
-                    <template x-if="activeRun() && activeRun().doc_url">
-                        <a :href="activeRun().doc_url" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold">📄 View Doc ↗</a>
-                    </template>
-                </div>
-            </div>
+                            <!-- Serpentine Red-Rope Boxes for This Part -->
+                            <div class="p-4 sm:p-5">
+                                <template x-for="(row, rIdx) in partRows(part.bp)" :key="part.key + '-row-' + rIdx">
+                                    <div>
+                                        <div class="grid items-center gap-0" style="grid-template-columns: 1fr 56px 1fr 56px 1fr;">
+                                            <template x-for="(cell, cIdx) in row.cells" :key="part.key + '-n-' + cell.idx">
+                                                <div class="contents" x-data="{ get idx() { return cell.idx; }, get node() { return cell.node; } }">
+                                                    <div @click="selectedNodeKey = (selectedNodeKey === (part.key + '-' + idx) ? null : (part.key + '-' + idx))"
+                                                         :class="[partNodeState(part.bp, part.run, idx) === 'active' && partLiveAnimating(part.run) ? 'im-node-active z-10' : '', selectedNodeKey === (part.key + '-' + idx) ? 'ring-2 ring-rose-400/90' : '']"
+                                                         :style="partNodeState(part.bp, part.run, idx) === 'active'
+                                                            ? 'background:linear-gradient(155deg,rgba(239,68,68,0.26) 0%,rgba(244,63,94,0.14) 55%,rgba(15,23,42,0.97) 100%);border:2px solid #ef4444;'
+                                                            : (partNodeState(part.bp, part.run, idx) === 'failed'
+                                                                ? 'background:linear-gradient(155deg,rgba(220,38,38,0.28),rgba(15,23,42,0.96));border:2px solid #ef4444;'
+                                                                : (partNodeState(part.bp, part.run, idx) === 'done' && idx === partLastProgressIdx(part.bp, part.run)
+                                                                    ? 'background:linear-gradient(160deg,rgba(16,185,129,0.18) 0%,rgba(239,68,68,0.1) 50%,rgba(15,23,42,0.96) 100%);border:1.5px solid #10b981;box-shadow:0 8px 24px -10px rgba(16,185,129,0.35);'
+                                                                    : (partNodeState(part.bp, part.run, idx) === 'done'
+                                                                        ? 'background:linear-gradient(160deg,rgba(239,68,68,0.09) 0%,rgba(15,23,42,0.94) 100%);border:1.25px solid rgba(239,68,68,0.45);'
+                                                                        : 'background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);opacity:0.55;')))"
+                                                         class="relative rounded-xl p-3.5 transition-colors duration-200 cursor-pointer hover:border-rose-400/70">
 
-            <!-- SERPENTINE BOX-TO-BOX RED FLOW CANVAS (All 9 Steps Fit Cleanly · Static When Done · Animates ONLY While Running!) -->
-            <div class="flex-1 min-h-0 overflow-y-auto im-dark-scroll px-5 sm:px-7 py-4">
-                <div class="max-w-[1440px] mx-auto">
-                    <template x-for="(row, rIdx) in nodeRows()" :key="activeBlueprintKey() + '-row-' + rIdx">
-                        <div>
-                            <!-- Row of 3 Boxes Connected by Sleek Red Flow Ropes -->
-                            <div class="grid items-center gap-0" style="grid-template-columns: 1fr 64px 1fr 64px 1fr;">
-                                <template x-for="(cell, cIdx) in row.cells" :key="activeBlueprintKey() + '-n-' + cell.idx">
-                                    <div class="contents" x-data="{ get idx() { return cell.idx; }, get node() { return cell.node; } }">
-                                        <!-- Workflow Step Box -->
-                                        <div @click="selectedNodeIdx = (selectedNodeIdx === idx ? null : idx)"
-                                             :class="[nodeState(idx) === 'active' && isLiveAnimating() ? 'im-node-active z-10' : '', selectedNodeIdx === idx ? 'ring-2 ring-rose-400/90' : '']"
-                                             :style="nodeState(idx) === 'active'
-                                                ? 'background:linear-gradient(155deg,rgba(239,68,68,0.26) 0%,rgba(244,63,94,0.14) 55%,rgba(15,23,42,0.97) 100%);border:2px solid #ef4444;'
-                                                : (nodeState(idx) === 'failed'
-                                                    ? 'background:linear-gradient(155deg,rgba(220,38,38,0.28),rgba(15,23,42,0.96));border:2px solid #ef4444;'
-                                                    : (nodeState(idx) === 'done' && idx === lastProgressIdx()
-                                                        ? 'background:linear-gradient(160deg,rgba(16,185,129,0.18) 0%,rgba(239,68,68,0.1) 50%,rgba(15,23,42,0.96) 100%);border:1.5px solid #10b981;box-shadow:0 8px 24px -10px rgba(16,185,129,0.35);'
-                                                        : (nodeState(idx) === 'done'
-                                                            ? 'background:linear-gradient(160deg,rgba(239,68,68,0.09) 0%,rgba(15,23,42,0.94) 100%);border:1.25px solid rgba(239,68,68,0.45);'
-                                                            : 'background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);opacity:0.55;')))"
-                                             class="relative rounded-xl p-3.5 transition-colors duration-200 cursor-pointer hover:border-rose-400/70">
+                                                        <!-- Frontier Badges -->
+                                                        <template x-if="partNodeState(part.bp, part.run, idx) === 'active'">
+                                                            <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase inline-flex items-center gap-1.5 whitespace-nowrap shadow-md"
+                                                                 style="background:linear-gradient(90deg,#dc2626,#f43f5e);color:#ffffff;">
+                                                                <span x-show="partLiveAnimating(part.run)" class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                                                                <span>Current Progress</span>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="partNodeState(part.bp, part.run, idx) === 'failed'">
+                                                            <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase whitespace-nowrap shadow-md"
+                                                                 style="background:#dc2626;color:#ffffff;">
+                                                                ✕ Stopped Here
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="partNodeState(part.bp, part.run, idx) === 'done' && idx === partLastProgressIdx(part.bp, part.run)">
+                                                            <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase whitespace-nowrap shadow-md"
+                                                                 style="background:#059669;color:#ffffff;">
+                                                                ✓ Last Progress · Done
+                                                            </div>
+                                                        </template>
 
-                                            <!-- Floating Frontier Badge ONLY on the Active or Failed Box -->
-                                            <template x-if="nodeState(idx) === 'active'">
-                                                <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase inline-flex items-center gap-1.5 whitespace-nowrap shadow-md"
-                                                     style="background:linear-gradient(90deg,#dc2626,#f43f5e);color:#ffffff;">
-                                                    <span x-show="isLiveAnimating()" class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-                                                    <span>Current Progress</span>
-                                                </div>
-                                            </template>
-                                            <template x-if="nodeState(idx) === 'failed'">
-                                                <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase whitespace-nowrap shadow-md"
-                                                     style="background:#dc2626;color:#ffffff;">
-                                                    ✕ Stopped Here
-                                                </div>
-                                            </template>
-                                            <template x-if="nodeState(idx) === 'done' && idx === lastProgressIdx()">
-                                                <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[9.5px] font-black tracking-wider uppercase whitespace-nowrap shadow-md"
-                                                     style="background:#059669;color:#ffffff;">
-                                                    ✓ Last Progress · Done
-                                                </div>
-                                            </template>
+                                                        <!-- Rope Sockets -->
+                                                        <template x-if="cIdx > 0">
+                                                            <span class="im-socket" :style="socketColor(partHEdgeState(part.bp, part.run, row, cIdx - 1)) + 'left:-6px;top:50%;transform:translateY(-50%);'"></span>
+                                                        </template>
+                                                        <template x-if="cIdx < row.cells.length - 1">
+                                                            <span class="im-socket" :style="socketColor(partHEdgeState(part.bp, part.run, row, cIdx)) + 'right:-6px;top:50%;transform:translateY(-50%);'"></span>
+                                                        </template>
+                                                        <template x-if="rIdx > 0 && ((row.reversed && cIdx === 2) || (!row.reversed && cIdx === 0))">
+                                                            <span class="im-socket" :style="socketColor(partEdgeState(part.bp, part.run, idx - 1, idx)) + 'top:-6px;left:50%;transform:translateX(-50%);'"></span>
+                                                        </template>
+                                                        <template x-if="rIdx < partRows(part.bp).length - 1 && ((!row.reversed && cIdx === 2) || (row.reversed && cIdx === 0))">
+                                                            <span class="im-socket" :style="socketColor(partVEdgeState(part.bp, part.run, row)) + 'bottom:-6px;left:50%;transform:translateX(-50%);'"></span>
+                                                        </template>
 
-                                            <!-- Rope Socket Ports — Rendered STRICTLY via x-if ONLY where an actual rope attaches! -->
-                                            <template x-if="cIdx > 0">
-                                                <span class="im-socket"
-                                                      :style="socketColor(hEdgeState(row, cIdx - 1)) + 'left:-6px;top:50%;transform:translateY(-50%);'"></span>
-                                            </template>
-                                            <template x-if="cIdx < row.cells.length - 1">
-                                                <span class="im-socket"
-                                                      :style="socketColor(hEdgeState(row, cIdx)) + 'right:-6px;top:50%;transform:translateY(-50%);'"></span>
-                                            </template>
-                                            <template x-if="rIdx > 0 && ((row.reversed && cIdx === 2) || (!row.reversed && cIdx === 0))">
-                                                <span class="im-socket"
-                                                      :style="socketColor(edgeState(idx - 1, idx)) + 'top:-6px;left:50%;transform:translateX(-50%);'"></span>
-                                            </template>
-                                            <template x-if="rIdx < nodeRows().length - 1 && ((!row.reversed && cIdx === 2) || (row.reversed && cIdx === 0))">
-                                                <span class="im-socket"
-                                                      :style="socketColor(vEdgeState(row)) + 'bottom:-6px;left:50%;transform:translateX(-50%);'"></span>
-                                            </template>
+                                                        <!-- Box Header -->
+                                                        <div class="flex items-start justify-between gap-2 mb-2">
+                                                            <div class="flex items-center gap-2 min-w-0">
+                                                                <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0"
+                                                                     :style="partNodeState(part.bp, part.run, idx) === 'active' || partNodeState(part.bp, part.run, idx) === 'failed'
+                                                                        ? 'background:rgba(239,68,68,0.22);border:1px solid rgba(248,113,113,0.55);'
+                                                                        : (partNodeState(part.bp, part.run, idx) === 'done'
+                                                                            ? 'background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);'
+                                                                            : 'background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);')"
+                                                                     x-text="node.icon"></div>
+                                                                <div class="min-w-0">
+                                                                    <div class="font-mono text-[9.5px] font-extrabold tracking-widest uppercase"
+                                                                         :style="partNodeState(part.bp, part.run, idx) === 'active' || partNodeState(part.bp, part.run, idx) === 'failed' ? 'color:#fda4af;' : (partNodeState(part.bp, part.run, idx) === 'done' ? 'color:#f87171;' : 'color:#64748b;')"
+                                                                         x-text="'STEP ' + node.code"></div>
+                                                                    <div class="text-[13px] font-extrabold text-white leading-tight truncate" x-text="node.title"></div>
+                                                                </div>
+                                                            </div>
+                                                            <div class="flex items-center shrink-0">
+                                                                <span x-show="partNodeState(part.bp, part.run, idx) === 'done'"
+                                                                      style="background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.35);"
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✓ 100%</span>
+                                                                <span x-show="partNodeState(part.bp, part.run, idx) === 'active'"
+                                                                      style="background:rgba(239,68,68,0.24);color:#fecdd3;border:1px solid rgba(248,113,113,0.55);"
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono inline-flex items-center gap-1">
+                                                                    <svg x-show="partLiveAnimating(part.run)" class="w-2.5 h-2.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                                                                    <span x-text="partNodePercent(part.bp, part.run, idx) + '%'"></span>
+                                                                </span>
+                                                                <span x-show="partNodeState(part.bp, part.run, idx) === 'failed'"
+                                                                      style="background:rgba(220,38,38,0.25);color:#fecaca;border:1px solid rgba(239,68,68,0.55);"
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 0%</span>
+                                                                <span x-show="partNodeState(part.bp, part.run, idx) === 'pending'"
+                                                                      style="background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);"
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">0%</span>
+                                                            </div>
+                                                        </div>
 
-                                            <!-- Header Row: Icon + Step Code + Title + Status Pill -->
-                                            <div class="flex items-start justify-between gap-2 mb-2">
-                                                <div class="flex items-center gap-2 min-w-0">
-                                                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0"
-                                                         :style="nodeState(idx) === 'active' || nodeState(idx) === 'failed'
-                                                            ? 'background:rgba(239,68,68,0.22);border:1px solid rgba(248,113,113,0.55);'
-                                                            : (nodeState(idx) === 'done'
-                                                                ? 'background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.35);'
-                                                                : 'background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);')"
-                                                         x-text="node.icon"></div>
-                                                    <div class="min-w-0">
-                                                        <div class="font-mono text-[9.5px] font-extrabold tracking-widest uppercase"
-                                                             :style="nodeState(idx) === 'active' || nodeState(idx) === 'failed' ? 'color:#fda4af;' : (nodeState(idx) === 'done' ? 'color:#f87171;' : 'color:#64748b;')"
-                                                             x-text="'STEP ' + node.code"></div>
-                                                        <div class="text-[13px] font-extrabold text-white leading-tight truncate" x-text="node.title"></div>
+                                                        <div class="text-[11px] text-slate-300/85 leading-snug truncate" x-text="node.sub"></div>
+
+                                                        <!-- 0-100% Box Progress Footer -->
+                                                        <div class="mt-2.5 pt-2 border-t border-white/10">
+                                                            <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.08);">
+                                                                <div class="h-full rounded-full transition-all duration-300"
+                                                                     :class="(partNodeState(part.bp, part.run, idx) === 'active' && partLiveAnimating(part.run)) ? 'im-bar-shimmer' : ''"
+                                                                     :style="'width:' + partNodePercent(part.bp, part.run, idx) + '%;background:' + (partNodeState(part.bp, part.run, idx) === 'done' ? '#10b981' : (partNodeState(part.bp, part.run, idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
+                                                            </div>
+                                                            <div class="flex items-center justify-between text-[9.5px] font-bold">
+                                                                <span :style="partNodeState(part.bp, part.run, idx) === 'done' ? 'color:#6ee7b7;' : (partNodeState(part.bp, part.run, idx) === 'active' ? 'color:#fda4af;' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
+                                                                      x-text="partNodeState(part.bp, part.run, idx) === 'done' ? (idx === partLastProgressIdx(part.bp, part.run) ? 'Finished' : 'Done') : (partNodeState(part.bp, part.run, idx) === 'active' ? '● Running...' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'Stopped / Failed' : 'Not started'))"></span>
+                                                                <span class="font-mono"
+                                                                      :style="partNodeState(part.bp, part.run, idx) === 'done' ? 'color:#6ee7b7;' : (partNodeState(part.bp, part.run, idx) === 'active' ? 'color:#fda4af;' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
+                                                                      x-text="partNodePercent(part.bp, part.run, idx) + '%'"></span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div x-show="selectedNodeKey === (part.key + '-' + idx)" x-cloak class="mt-2 pt-2 border-t border-rose-400/25 text-[10.5px] text-slate-200 leading-relaxed" x-text="node.detail"></div>
+                                                    </div>
+
+                                                    <!-- Horizontal Red Rope -->
+                                                    <div x-show="cIdx < row.cells.length - 1" class="flex items-center">
+                                                        <div class="im-rope-h">
+                                                            <div x-show="partHEdgeState(part.bp, part.run, row, cIdx) !== 'pending'"
+                                                                 class="im-liquid-h"
+                                                                 :class="[
+                                                                    partHEdgeState(part.bp, part.run, row, cIdx) === 'failed' ? 'im-liquid-failed-h' : (partHEdgeState(part.bp, part.run, row, cIdx) === 'active' ? 'im-liquid-active-h' : 'im-liquid-done-h'),
+                                                                    (partHEdgeState(part.bp, part.run, row, cIdx) === 'active' && partLiveAnimating(part.run))
+                                                                        ? (row.reversed ? 'im-flow-rtl-fast' : 'im-flow-ltr-fast')
+                                                                        : ''
+                                                                 ]"></div>
+                                                            <template x-if="partHEdgeState(part.bp, part.run, row, cIdx) === 'active' && partLiveAnimating(part.run)">
+                                                                <div>
+                                                                    <span class="im-bead-h" :class="row.reversed ? 'im-bead-rtl-fast' : 'im-bead-ltr-fast'"></span>
+                                                                    <span class="im-bead-h" style="animation-delay:0.36s;" :class="row.reversed ? 'im-bead-rtl-fast' : 'im-bead-ltr-fast'"></span>
+                                                                </div>
+                                                            </template>
+                                                        </div>
                                                     </div>
                                                 </div>
-
-                                                <div class="flex items-center shrink-0">
-                                                    <span x-show="nodeState(idx) === 'done'"
-                                                          style="background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.35);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✓ 100%</span>
-                                                    <span x-show="nodeState(idx) === 'active'"
-                                                          style="background:rgba(239,68,68,0.24);color:#fecdd3;border:1px solid rgba(248,113,113,0.55);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono inline-flex items-center gap-1">
-                                                        <svg x-show="isLiveAnimating()" class="w-2.5 h-2.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                                                        <span x-text="nodePercent(idx) + '%'"></span>
-                                                    </span>
-                                                    <span x-show="nodeState(idx) === 'failed'"
-                                                          style="background:rgba(220,38,38,0.25);color:#fecaca;border:1px solid rgba(239,68,68,0.55);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 0%</span>
-                                                    <span x-show="nodeState(idx) === 'pending'"
-                                                          style="background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">0%</span>
-                                                </div>
-                                            </div>
-
-                                            <!-- Subtitle -->
-                                            <div class="text-[11px] text-slate-300/85 leading-snug truncate" x-text="node.sub"></div>
-
-                                            <!-- Compact 0-100% Progress Line inside EVERY Box -->
-                                            <div class="mt-2.5 pt-2 border-t border-white/10">
-                                                <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.08);">
-                                                    <div class="h-full rounded-full transition-all duration-300"
-                                                         :class="(nodeState(idx) === 'active' && isLiveAnimating()) ? 'im-bar-shimmer' : ''"
-                                                         :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? '#10b981' : (nodeState(idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
-                                                </div>
-                                                <div class="flex items-center justify-between text-[9.5px] font-bold">
-                                                    <span :style="nodeState(idx) === 'done' ? 'color:#6ee7b7;' : (nodeState(idx) === 'active' ? 'color:#fda4af;' : (nodeState(idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
-                                                          x-text="nodeState(idx) === 'done' ? (idx === lastProgressIdx() ? 'Finished' : 'Done') : (nodeState(idx) === 'active' ? '● Running...' : (nodeState(idx) === 'failed' ? 'Stopped / Failed' : 'Not started'))"></span>
-                                                    <span class="font-mono"
-                                                          :style="nodeState(idx) === 'done' ? 'color:#6ee7b7;' : (nodeState(idx) === 'active' ? 'color:#fda4af;' : (nodeState(idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
-                                                          x-text="nodePercent(idx) + '%' + (nodeState(idx) === 'active' ? (' · ' + (replaying ? 'live' : liveSeconds(activeRun()))) : '')"></span>
-                                                </div>
-                                            </div>
-
-                                            <!-- Expandable Step Detail on Click -->
-                                            <div x-show="selectedNodeIdx === idx" x-cloak class="mt-2 pt-2 border-t border-rose-400/25 text-[10.5px] text-slate-200 leading-relaxed" x-text="node.detail"></div>
+                                            </template>
                                         </div>
 
-                                        <!-- HORIZONTAL RED FLOW ROPE (Static solid red when passed; animates ONLY on active running frontier!) -->
-                                        <div x-show="cIdx < row.cells.length - 1" class="flex items-center">
-                                            <div class="im-rope-h">
-                                                <div x-show="hEdgeState(row, cIdx) !== 'pending'"
-                                                     class="im-liquid-h"
-                                                     :class="[
-                                                        hEdgeState(row, cIdx) === 'failed' ? 'im-liquid-failed-h' : (hEdgeState(row, cIdx) === 'active' ? 'im-liquid-active-h' : 'im-liquid-done-h'),
-                                                        (hEdgeState(row, cIdx) === 'active' && isLiveAnimating())
-                                                            ? (row.reversed ? 'im-flow-rtl-fast' : 'im-flow-ltr-fast')
-                                                            : ''
-                                                     ]"></div>
-                                                <template x-if="hEdgeState(row, cIdx) === 'active' && isLiveAnimating()">
-                                                    <div>
-                                                        <span class="im-bead-h" :class="row.reversed ? 'im-bead-rtl-fast' : 'im-bead-ltr-fast'"></span>
-                                                        <span class="im-bead-h" style="animation-delay:0.36s;" :class="row.reversed ? 'im-bead-rtl-fast' : 'im-bead-ltr-fast'"></span>
+                                        <!-- Vertical Red Rope -->
+                                        <div x-show="rIdx < partRows(part.bp).length - 1"
+                                             class="grid items-center gap-0"
+                                             style="grid-template-columns: 1fr 56px 1fr 56px 1fr;">
+                                            <div class="flex justify-center">
+                                                <template x-if="row.reversed">
+                                                    <div class="im-rope-v">
+                                                        <div x-show="partVEdgeState(part.bp, part.run, row) !== 'pending'"
+                                                             class="im-liquid-v"
+                                                             :class="[
+                                                                partVEdgeState(part.bp, part.run, row) === 'failed' ? 'im-liquid-failed-h' : (partVEdgeState(part.bp, part.run, row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
+                                                                (partVEdgeState(part.bp, part.run, row) === 'active' && partLiveAnimating(part.run)) ? 'im-flow-ttb-fast' : ''
+                                                             ]"></div>
+                                                        <template x-if="partVEdgeState(part.bp, part.run, row) === 'active' && partLiveAnimating(part.run)">
+                                                            <div>
+                                                                <span class="im-bead-v im-bead-ttb-fast"></span>
+                                                                <span class="im-bead-v im-bead-ttb-fast" style="animation-delay:0.32s;"></span>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <div></div><div></div><div></div>
+                                            <div class="flex justify-center">
+                                                <template x-if="!row.reversed">
+                                                    <div class="im-rope-v">
+                                                        <div x-show="partVEdgeState(part.bp, part.run, row) !== 'pending'"
+                                                             class="im-liquid-v"
+                                                             :class="[
+                                                                partVEdgeState(part.bp, part.run, row) === 'failed' ? 'im-liquid-failed-h' : (partVEdgeState(part.bp, part.run, row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
+                                                                (partVEdgeState(part.bp, part.run, row) === 'active' && partLiveAnimating(part.run)) ? 'im-flow-ttb-fast' : ''
+                                                             ]"></div>
+                                                        <template x-if="partVEdgeState(part.bp, part.run, row) === 'active' && partLiveAnimating(part.run)">
+                                                            <div>
+                                                                <span class="im-bead-v im-bead-ttb-fast"></span>
+                                                                <span class="im-bead-v im-bead-ttb-fast" style="animation-delay:0.32s;"></span>
+                                                            </div>
+                                                        </template>
                                                     </div>
                                                 </template>
                                             </div>
@@ -948,52 +1147,7 @@
                                     </div>
                                 </template>
                             </div>
-
-                            <!-- STRAIGHT VERTICAL RED FLOW ROPE BETWEEN ROWS -->
-                            <div x-show="rIdx < nodeRows().length - 1"
-                                 class="grid items-center gap-0"
-                                 style="grid-template-columns: 1fr 64px 1fr 64px 1fr;">
-                                <div class="flex justify-center">
-                                    <template x-if="row.reversed">
-                                        <div class="im-rope-v">
-                                            <div x-show="vEdgeState(row) !== 'pending'"
-                                                 class="im-liquid-v"
-                                                 :class="[
-                                                    vEdgeState(row) === 'failed' ? 'im-liquid-failed-h' : (vEdgeState(row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
-                                                    (vEdgeState(row) === 'active' && isLiveAnimating()) ? 'im-flow-ttb-fast' : ''
-                                                 ]"></div>
-                                            <template x-if="vEdgeState(row) === 'active' && isLiveAnimating()">
-                                                <div>
-                                                    <span class="im-bead-v im-bead-ttb-fast"></span>
-                                                    <span class="im-bead-v im-bead-ttb-fast" style="animation-delay:0.32s;"></span>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-                                <div></div>
-                                <div></div>
-                                <div></div>
-                                <div class="flex justify-center">
-                                    <template x-if="!row.reversed">
-                                        <div class="im-rope-v">
-                                            <div x-show="vEdgeState(row) !== 'pending'"
-                                                 class="im-liquid-v"
-                                                 :class="[
-                                                    vEdgeState(row) === 'failed' ? 'im-liquid-failed-h' : (vEdgeState(row) === 'active' ? 'im-liquid-active-v' : 'im-liquid-done-v'),
-                                                    (vEdgeState(row) === 'active' && isLiveAnimating()) ? 'im-flow-ttb-fast' : ''
-                                                 ]"></div>
-                                            <template x-if="vEdgeState(row) === 'active' && isLiveAnimating()">
-                                                <div>
-                                                    <span class="im-bead-v im-bead-ttb-fast"></span>
-                                                    <span class="im-bead-v im-bead-ttb-fast" style="animation-delay:0.32s;"></span>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
+                        </section>
                     </template>
                 </div>
             </div>
