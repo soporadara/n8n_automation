@@ -89,7 +89,7 @@ try {
     ]);
 
     $agy = app(AgyCliService::class);
-    $res = $agy->generateCode($prompt, base_path(), 210);
+    $res = $agy->generateCode($prompt, base_path(), 360);
 
     $rawOut = trim((string) ($res['output'] ?? ''));
     if (preg_match('/\{[\s\S]*\}/', $rawOut, $m)) {

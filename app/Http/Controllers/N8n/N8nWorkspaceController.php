@@ -266,7 +266,7 @@ class N8nWorkspaceController extends Controller
                     'done'        => $isDone,
                     'alert'       => $isAlert,
                     'running'     => $isRunning,
-                    'progress'    => $isDone || $isAlert ? 100 : min(92, 25 + (int) floor($ageSeconds * 4)),
+                    'progress'    => $isDone ? 100 : ($isAlert ? 78 : min(92, 25 + (int) floor($ageSeconds * 4))),
                     'age_seconds' => $ageSeconds,
                     'model'       => $ev->model ?: 'gemini-2.5-flash',
                     'latency_ms'  => (int) ($ev->latency_ms ?? 0),
@@ -1043,8 +1043,10 @@ class N8nWorkspaceController extends Controller
                 $totalSteps = in_array($category, ['website', 'blog', 'smm'], true) ? 9 : 6;
                 if ($done) {
                     $activeStep = $totalSteps + 1;
+                    $progress = 100;
                 } elseif ($failed) {
                     $activeStep = max(2, $totalSteps - 1);
+                    $progress = (int) round((($activeStep - 1) / $totalSteps) * 100);
                 } else {
                     $activeStep = min($totalSteps, max(1, (int) ceil(($progress / 100) * $totalSteps)));
                 }

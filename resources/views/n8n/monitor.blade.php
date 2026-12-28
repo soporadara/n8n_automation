@@ -460,7 +460,12 @@
             }
             const r = this.activeRun();
             if (!r) return 0;
-            return r.progress ?? (r.done ? 100 : 0);
+            if (r.done && !r.failed) return 100;
+            if (r.failed) {
+                const failAt = Math.min(total, Math.max(2, r.active_step || (total - 1)));
+                return Math.max(5, Math.min(95, Math.round(((failAt - 1) / total) * 100)));
+            }
+            return Math.max(1, Math.min(99, Number(r.progress || 0)));
         },
 
         nodeState(idx) {
@@ -488,14 +493,15 @@
 
         nodePercent(idx) {
             const st = this.nodeState(idx);
-            if (st === 'done' || st === 'failed') return 100;
+            if (st === 'done') return 100;
+            if (st === 'failed') return 50;
             if (st === 'pending') return 0;
             if (this.replaying) return 70;
             const r = this.activeRun();
             if (!r) return 0;
             const total = this.activeBlueprint().nodes.length;
             const slice = 100 / total;
-            return Math.max(18, Math.min(95, Math.round((((r.progress || 0) - idx * slice) / slice) * 100)));
+            return Math.max(12, Math.min(95, Math.round((((r.progress || 0) - idx * slice) / slice) * 100)));
         },
 
         edgeState(leftIdx, rightIdx) {
@@ -731,14 +737,16 @@
             <div class="shrink-0 px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-4"
                  style="background:rgba(15,23,42,0.58);">
                 <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div class="px-3 py-1.5 rounded-xl shrink-0 text-center"
-                         :style="overallPercent() >= 100
+                    <div class="px-3.5 py-1.5 rounded-xl shrink-0 text-center"
+                         :style="(overallPercent() >= 100 && !activeRun()?.failed)
                             ? 'background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);'
                             : 'background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);'">
                         <div class="text-lg sm:text-xl font-black font-mono leading-none"
-                             :style="overallPercent() >= 100 ? 'color:#34d399;' : 'color:#fb7185;'"
+                             :style="(overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#34d399;' : 'color:#fb7185;'"
                              x-text="overallPercent() + '%'">0%</div>
-                        <div class="text-[9px] font-extrabold uppercase tracking-wider text-slate-300 mt-0.5">Overall</div>
+                        <div class="text-[9px] font-extrabold uppercase tracking-wider mt-0.5"
+                             :style="(overallPercent() >= 100 && !activeRun()?.failed) ? 'color:#6ee7b7;' : 'color:#fda4af;'"
+                             x-text="activeRun()?.failed ? 'Stopped' : (overallPercent() >= 100 ? 'Finished' : 'Working')">Overall</div>
                     </div>
 
                     <div class="min-w-0 flex-1">
@@ -860,7 +868,7 @@
                                                 <div class="flex items-center shrink-0">
                                                     <span x-show="nodeState(idx) === 'done'"
                                                           style="background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.35);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black">✓ 100%</span>
+                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✓ 100%</span>
                                                     <span x-show="nodeState(idx) === 'active'"
                                                           style="background:rgba(239,68,68,0.24);color:#fecdd3;border:1px solid rgba(248,113,113,0.55);"
                                                           class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono inline-flex items-center gap-1">
@@ -869,27 +877,29 @@
                                                     </span>
                                                     <span x-show="nodeState(idx) === 'failed'"
                                                           style="background:rgba(220,38,38,0.25);color:#fecaca;border:1px solid rgba(239,68,68,0.55);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black">✕ QC</span>
+                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 50%</span>
                                                     <span x-show="nodeState(idx) === 'pending'"
-                                                          style="background:rgba(148,163,184,0.08);color:#64748b;border:1px solid rgba(148,163,184,0.15);"
-                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-bold">WAIT</span>
+                                                          style="background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);"
+                                                          class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">0%</span>
                                                 </div>
                                             </div>
 
                                             <!-- Subtitle -->
                                             <div class="text-[11px] text-slate-300/85 leading-snug truncate" x-text="node.sub"></div>
 
-                                            <!-- Compact Progress Line inside Box -->
+                                            <!-- Compact 0-100% Progress Line inside EVERY Box -->
                                             <div class="mt-2.5 pt-2 border-t border-white/10">
                                                 <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.08);">
                                                     <div class="h-full rounded-full transition-all duration-300"
                                                          :class="(nodeState(idx) === 'active' && isLiveAnimating()) ? 'im-bar-shimmer' : ''"
-                                                         :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? '#ef4444' : (nodeState(idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
+                                                         :style="'width:' + nodePercent(idx) + '%;background:' + (nodeState(idx) === 'done' ? '#10b981' : (nodeState(idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[9.5px] font-bold">
-                                                    <span :style="nodeState(idx) === 'done' ? 'color:#94a3b8;' : (nodeState(idx) === 'active' ? 'color:#fda4af;' : (nodeState(idx) === 'failed' ? 'color:#f87171;' : 'color:#475569;'))"
-                                                          x-text="nodeState(idx) === 'done' ? (idx === lastProgressIdx() ? 'Reached · Finished' : 'Passed') : (nodeState(idx) === 'active' ? '● Running on this step...' : (nodeState(idx) === 'failed' ? 'Failed / Stopped' : 'Not reached yet'))"></span>
-                                                    <span class="font-mono text-rose-300" x-show="nodeState(idx) === 'active'" x-text="replaying ? 'live' : liveSeconds(activeRun())"></span>
+                                                    <span :style="nodeState(idx) === 'done' ? 'color:#6ee7b7;' : (nodeState(idx) === 'active' ? 'color:#fda4af;' : (nodeState(idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
+                                                          x-text="nodeState(idx) === 'done' ? (idx === lastProgressIdx() ? 'Finished' : 'Done') : (nodeState(idx) === 'active' ? '● Running...' : (nodeState(idx) === 'failed' ? 'Stopped / Failed' : 'Not started'))"></span>
+                                                    <span class="font-mono"
+                                                          :style="nodeState(idx) === 'done' ? 'color:#6ee7b7;' : (nodeState(idx) === 'active' ? 'color:#fda4af;' : (nodeState(idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
+                                                          x-text="nodePercent(idx) + '%' + (nodeState(idx) === 'active' ? (' · ' + (replaying ? 'live' : liveSeconds(activeRun()))) : '')"></span>
                                                 </div>
                                             </div>
 
