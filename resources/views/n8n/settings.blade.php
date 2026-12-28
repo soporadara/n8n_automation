@@ -1,9 +1,9 @@
 @extends('layouts.app')
-@section('title', 'n8n — Tokens & Settings')
-@section('page_title', 'n8n Tokens & Settings')
+@section('title', 'Tokens & Settings — kiuQ Automation')
+@section('page_title', 'Tokens & Settings')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+<div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4">
     @include('n8n.partials.nav')
 
     @if(session('new_service_token_plaintext'))

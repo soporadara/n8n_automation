@@ -5,6 +5,31 @@
           sidebarOpen: false,
           collapsed: localStorage.getItem('n8n-sidebar-collapsed') === '1',
           openGroups: { workspace: true, pipelines: true, admin: true },
+          cmdOpen: false,
+          cmdQuery: '',
+          cmdItems: [
+              { title: 'Real-Time Dashboard', sub: 'Overview, KPIs & 24h Shift Control', url: '{{ route('n8n.dashboard') }}', icon: '📊', group: 'Pages' },
+              { title: 'Live Workflow Canvas', sub: 'Monitor live website & blog pipelines', url: '{{ route('n8n.monitor') }}', icon: '⚡', group: 'Pages' },
+              { title: 'Website Builder Studio', sub: 'Create Framework or WordPress sites', url: '{{ route('n8n.digital', ['tab' => 'create']) }}', icon: '🌐', group: 'Pages' },
+              { title: 'macOS Finder File Manager', sub: 'Copy, rename, edit, upload & ZIP sites', url: '{{ route('n8n.file-manager') }}', icon: '📁', group: 'Pages' },
+              { title: 'SEO Blogs & Content Studio', sub: '9-step standard link-free blog pipeline', url: '{{ route('n8n.blogs') }}', icon: '✍️', group: 'Pages' },
+              { title: '7-Channel Social Media Hub', sub: '19:00 ICT campaign packs', url: '{{ route('n8n.social') }}', icon: '📣', group: 'Pages' },
+              { title: 'Review Queue', sub: 'Pending approvals & drafts', url: '{{ route('n8n.reviews') }}', icon: '✅', group: 'Pages' },
+              { title: 'Users, Login & Security', sub: 'RBAC, lockout, sessions & hardening', url: '{{ route('n8n.access') }}', icon: '🛡️', group: 'Admin' },
+              { title: 'Tokens & Settings', sub: 'API tokens, kill switch & Antigravity CLI', url: '{{ route('n8n.settings') }}', icon: '⚙️', group: 'Admin' },
+              { title: 'Audit Log', sub: 'Immutable security & AI event trail', url: '{{ route('n8n.audit-log') }}', icon: '📜', group: 'Admin' },
+              { title: 'Open n8n Studio', sub: 'Visual workflow editor (:5679)', url: '{{ config('services.n8n.studio_url', 'http://localhost:5679') }}', icon: '🔗', group: 'Tools', external: true },
+          ],
+          filteredCmds() {
+              const q = this.cmdQuery.trim().toLowerCase();
+              if (!q) return this.cmdItems;
+              return this.cmdItems.filter(i => i.title.toLowerCase().includes(q) || i.sub.toLowerCase().includes(q));
+          },
+          openCmd() {
+              this.cmdOpen = true;
+              this.cmdQuery = '';
+              this.$nextTick(() => this.$refs.cmdInput?.focus());
+          },
           notifOpen: false,
           notifItems: [],
           unreadCount: 0,
@@ -95,6 +120,7 @@
           }
       }"
       x-init="initShell()"
+      @keydown.window="if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); cmdOpen ? (cmdOpen = false) : openCmd(); } else if (event.key === 'Escape' && cmdOpen) { cmdOpen = false; }"
       :class="{ 'dark': dark }">
 <head>
     <meta charset="UTF-8">
@@ -428,6 +454,14 @@
             </div>
 
             <div class="flex items-center gap-2">
+                <!-- Global Quick Command Palette Trigger (⌘K) -->
+                <button type="button" @click="openCmd()"
+                        class="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <span>Quick Jump...</span>
+                    <kbd class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-[10px] font-mono text-slate-600 dark:text-slate-300">⌘K</kbd>
+                </button>
+
                 <!-- Quick Shift Pause / Continue Toggle -->
                 <form method="POST" action="{{ route('n8n.autonomous.pause-toggle') }}" class="hidden md:inline-flex">
                     @csrf
@@ -569,6 +603,36 @@
 
             @yield('content')
         </main>
+    </div>
+
+    <!-- GLOBAL QUICK COMMAND PALETTE MODAL (⌘K / Ctrl+K) -->
+    <div x-show="cmdOpen" x-cloak @click.self="cmdOpen = false"
+         class="fixed inset-0 z-[140] bg-slate-950/70 backdrop-blur-sm flex items-start justify-center pt-[12vh] p-4">
+        <div class="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden kiuq-page-enter">
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input x-ref="cmdInput" x-model="cmdQuery" type="text" placeholder="Jump to any page or tool (Monitor, Finder, Security, Blogs)..."
+                       @keydown.enter="const first = filteredCmds()[0]; if (first) { if (first.external) window.open(first.url, '_blank'); else window.location.href = first.url; }"
+                       class="flex-1 bg-transparent border-0 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none">
+                <kbd class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500">ESC</kbd>
+            </div>
+            <div class="max-h-[340px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                <template x-for="item in filteredCmds()" :key="'cmd-' + item.title">
+                    <a :href="item.url" :target="item.external ? '_blank' : '_self'"
+                       class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-red-500/10 transition" style="text-decoration:none;">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-sm shrink-0" x-text="item.icon"></span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate" x-text="item.title"></div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate" x-text="item.sub"></div>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold uppercase text-slate-400 shrink-0" x-text="item.group"></span>
+                    </a>
+                </template>
+                <div x-show="filteredCmds().length === 0" class="px-4 py-8 text-center text-xs text-slate-400">No matching pages.</div>
+            </div>
+        </div>
     </div>
 
     <!-- LIVE REAL-TIME FLOATING TOAST ALERTS (Bottom-Right) -->

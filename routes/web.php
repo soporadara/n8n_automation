@@ -204,6 +204,10 @@ Route::middleware('auth')
             ->middleware('ai.permission:admin.users.manage')
             ->name('access.users.unlock');
 
+        Route::post('/access/invalidate-sessions', [N8nWorkspaceController::class, 'invalidateOtherSessions'])
+            ->middleware('ai.permission:admin.users.manage')
+            ->name('access.invalidate-sessions');
+
         Route::post('/access/grant', [N8nWorkspaceController::class, 'grantRole'])
             ->middleware('ai.permission:admin.users.manage')
             ->name('access.grant');

@@ -1,19 +1,30 @@
 @extends('layouts.app')
-@section('title', 'n8n — Users & Security')
+@section('title', 'Users, Login & Security — kiuQ Automation')
 @section('page_title', 'Users, Login & Security')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 py-5"
+<div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-4"
      x-data="{
         tab: 'users',
         resetUserId: null,
         resetUserName: '',
+        newPw: '',
+        pwScore() {
+            const p = this.newPw || '';
+            let s = 0;
+            if (p.length >= 8) s++;
+            if (p.length >= 12) s++;
+            if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++;
+            if (/[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p)) s++;
+            return s;
+        },
         genPassword(targetId) {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
             let pw = '';
-            for (let i = 0; i < 14; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+            for (let i = 0; i < 16; i++) pw += chars[Math.floor(Math.random() * chars.length)];
             const el = document.getElementById(targetId);
             if (el) { el.value = pw; el.type = 'text'; }
+            if (targetId === 'new_user_pw') this.newPw = pw;
         }
      }">
     @include('n8n.partials.nav')
@@ -52,9 +63,24 @@
         </div>
         <div class="n8n-card p-4">
             <div class="text-[11px] font-bold text-slate-500">HTTP &amp; Audit</div>
-            <div class="text-sm font-black text-slate-900 dark:text-white mt-1.5">● Headers + Immutable Log</div>
-            <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Append-only SQLite trigger</div>
+            <div class="text-sm font-black text-emerald-600 dark:text-emerald-300 mt-1.5">● CSP + Headers + Log</div>
+            <div class="text-[10px] font-semibold text-slate-400 mt-0.5">CSP · COOP · No-Store · Audit</div>
         </div>
+    </div>
+
+    <!-- 1B. Hardened Security Shield Bar + 1-Click Session Rotation -->
+    <div class="n8n-card p-4 mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">✓ Content-Security-Policy</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">✓ API Token Brute-Force Guard</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">✓ Real-Time Lockout Alerts</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">✓ Sandboxed File Manager</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">✓ AI Quota Auto-Stop</span>
+        </div>
+        <form method="POST" action="{{ route('n8n.access.invalidate-sessions') }}" onsubmit="return confirm('Sign out all other browsers and devices for your account?')">
+            @csrf
+            <button type="submit" class="n8n-btn-secondary text-xs">🔒 Sign Out Other Devices</button>
+        </form>
     </div>
 
     <!-- 2. Section Switcher Tabs -->
@@ -96,8 +122,17 @@
                         <label class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Password (min 8 chars) *</label>
                         <button type="button" @click="genPassword('new_user_pw')" class="text-[10.5px] font-bold text-indigo-600 hover:underline bg-transparent border-0 cursor-pointer">⚡ Generate Strong</button>
                     </div>
-                    <input id="new_user_pw" type="password" name="password" required minlength="8" placeholder="Min 8 characters"
+                    <input id="new_user_pw" x-model="newPw" type="password" name="password" required minlength="8" placeholder="Min 8 characters"
                            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                    <div x-show="newPw.length > 0" x-cloak class="mt-1.5 flex items-center gap-2">
+                        <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-200"
+                                 :style="'width:' + (pwScore() * 25) + '%;background:' + (pwScore() >= 4 ? '#10b981' : (pwScore() >= 3 ? '#3b82f6' : (pwScore() >= 2 ? '#f59e0b' : '#ef4444')))"></div>
+                        </div>
+                        <span class="text-[10px] font-extrabold"
+                              :class="pwScore() >= 4 ? 'text-emerald-500' : (pwScore() >= 3 ? 'text-blue-500' : (pwScore() >= 2 ? 'text-amber-500' : 'text-rose-500'))"
+                              x-text="pwScore() >= 4 ? 'Strong' : (pwScore() >= 3 ? 'Good' : (pwScore() >= 2 ? 'Fair' : 'Weak'))"></span>
+                    </div>
                 </div>
 
                 <div>

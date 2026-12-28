@@ -2110,6 +2110,44 @@ class N8nWorkspaceController extends Controller
     }
 
     /**
+     * POST /n8n/access/invalidate-sessions — Rotate remember token & terminate other active sessions
+     */
+    public function invalidateOtherSessions(Request $request): RedirectResponse
+    {
+        $actor = $request->user();
+        $currentSessionId = $request->session()->getId();
+
+        $actor->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            DB::table('sessions')
+                ->where('user_id', $actor->id)
+                ->where('id', '!=', $currentSessionId)
+                ->delete();
+        }
+        $request->session()->regenerate();
+
+        AiAuditLog::record(
+            (string) $actor->id,
+            'auth.sessions_invalidated',
+            'user',
+            (string) $actor->id,
+            ['ip' => $request->ip()],
+            implode(',', $this->perms->rolesFor($actor))
+        );
+
+        app(\App\Services\N8n\RealtimeNotificationService::class)->notify(
+            'success',
+            'security',
+            '🔒 Other Sessions Signed Out',
+            "Rotated security token and invalidated all other sessions for {$actor->email}.",
+            '/n8n/access',
+            'Security Panel'
+        );
+
+        return back()->with('success', 'All other active sessions and remember tokens have been invalidated.');
+    }
+
+    /**
      * GET /n8n/blogs — Dedicated SEO Blogs & Google Docs Production Studio
      */
     public function blogsHub(Request $request): View

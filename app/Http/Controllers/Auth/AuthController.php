@@ -81,6 +81,14 @@ class AuthController extends Controller
             $updates = ['failed_login_count' => $fails];
             if ($fails >= 5) {
                 $updates['locked_until'] = now()->addMinutes(5);
+                app(\App\Services\N8n\RealtimeNotificationService::class)->notify(
+                    'warning',
+                    'security',
+                    '🔒 Account Auto-Locked (5 Failed Logins)',
+                    "Account {$user->email} was temporarily locked for 5 minutes after {$fails} failed login attempts from IP {$request->ip()}.",
+                    '/n8n/access',
+                    'Review Security'
+                );
             }
             $user->forceFill($updates)->save();
             AiAuditLog::record((string) $user->id, 'auth.login_failed', 'user', (string) $user->id, ['failed_count' => $fails, 'ip' => $request->ip()]);
