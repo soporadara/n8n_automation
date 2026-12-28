@@ -17,11 +17,12 @@
 # ==============================================================================
 set -euo pipefail
 
-PROJECT_DIR="/Applications/XAMPP/xamppfiles/htdocs/n8n_automation"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT_DIR="${KIUQ_PROJECT_DIR:-${SCRIPT_DIR}}"
 LOG_DIR="${PROJECT_DIR}/storage/logs/autonomous"
 mkdir -p "${LOG_DIR}"
 
-export HOME="${HOME:-/Users/soporadararin}"
+export HOME="${HOME:-$(eval echo ~)}"
 export PATH="${HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${PATH}"
 export TZ="Asia/Phnom_Penh"
 
@@ -31,8 +32,8 @@ ARG2="${3:-}"
 ARG3="${4:-}"
 FORCE_FLAG="${KIUQ_FORCE_RUN:-0}"
 
-PHP_BIN="$(command -v php || echo /opt/homebrew/bin/php)"
-AGY_BIN="$(command -v agy || echo /Users/soporadararin/.local/bin/agy)"
+PHP_BIN="$(command -v php || echo /usr/bin/php)"
+AGY_BIN="$(command -v agy || echo "${HOME}/.local/bin/agy")"
 
 cd "${PROJECT_DIR}"
 
