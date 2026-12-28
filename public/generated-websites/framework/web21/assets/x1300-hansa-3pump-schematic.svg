@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" fill="none">
+  <defs>
+    <linearGradient id="hBg" x1="0" y1="0" x2="920" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a0e17"/>
+      <stop offset="100%" stop-color="#171b26"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes flowDash { to { stroke-dashoffset: -36; } }
+    .h-pipe { stroke-dasharray: 10 8; animation: flowDash 1.1s linear infinite; }
+    .h-pipe-slow { stroke-dasharray: 8 8; animation: flowDash 1.6s linear infinite; }
+  </style>
+
+  <rect width="920" height="340" rx="20" fill="url(#hBg)"/>
+  <rect x="1" y="1" width="918" height="338" rx="19" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5"/>
+
+  <text x="34" y="38" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" letter-spacing="2">ITALIAN HANSA CLOSED-LOOP HYDRAULICS · 3-PUMP / 3-VALVE ARCHITECTURE</text>
+
+  <!-- Node 1: Kubota D1105 25HP Diesel -->
+  <rect x="34" y="118" width="184" height="110" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+  <text x="52" y="148" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">PRIME MOVER</text>
+  <text x="52" y="172" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="700">Kubota D1105</text>
+  <text x="52" y="194" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="12">25 HP EPA Diesel</text>
+  <text x="52" y="212" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">3-Cyl · Water-Cooled</text>
+
+  <!-- Animated Drive Shaft / Hydraulic Pipes -->
+  <path d="M218 150 H304" stroke="#ef4444" stroke-width="4" class="h-pipe"/>
+  <path d="M218 174 H304" stroke="#ef4444" stroke-width="4" class="h-pipe"/>
+  <path d="M218 198 H304" stroke="#38bdf8" stroke-width="4" class="h-pipe-slow"/>
+
+  <!-- Node 2: 3-Pump Stack -->
+  <rect x="304" y="66" width="224" height="72" rx="12" fill="#27131a" stroke="#ef4444" stroke-width="2"/>
+  <text x="322" y="92" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">FRONT PUMPS 1 &amp; 2 · TAIFENG</text>
+  <text x="322" y="114" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Dedicated Dual Track Drive</text>
+  <text x="322" y="130" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Independent left/right IMPR motors</text>
+
+  <rect x="304" y="154" width="224" height="72" rx="12" fill="#0f2238" stroke="#38bdf8" stroke-width="2"/>
+  <text x="322" y="180" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">REAR PUMP 3 · AUX &amp; LIFT</text>
+  <text x="322" y="202" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Vertical Lift + High-Flow Aux</text>
+  <text x="322" y="218" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Zero travel bog under heavy load</text>
+
+  <rect x="304" y="242" width="224" height="66" rx="12" fill="#0d261e" stroke="#10b981" stroke-width="2"/>
+  <text x="322" y="268" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">THERMAL PROTECTION</text>
+  <text x="322" y="290" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Dedicated Hydraulic Oil Radiator</text>
+
+  <!-- Animated Output Lines to Actuators -->
+  <path d="M528 102 H634" stroke="#ef4444" stroke-width="4" class="h-pipe"/>
+  <path d="M528 190 H634" stroke="#38bdf8" stroke-width="4" class="h-pipe-slow"/>
+  <path d="M528 275 H634" stroke="#10b981" stroke-width="3.5" class="h-pipe-slow"/>
+
+  <!-- Node 3: Actuators & Controls -->
+  <rect x="634" y="66" width="252" height="72" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="652" y="94" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Left Pilot Drive Joystick</text>
+  <text x="652" y="116" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Feather-touch zero-turn track precision</text>
+
+  <rect x="634" y="154" width="252" height="72" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="652" y="182" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">Right Mechanical Arm Control</text>
+  <text x="652" y="204" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Direct tactile bucket &amp; quick-attach power</text>
+
+  <rect x="634" y="242" width="252" height="66" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="652" y="270" fill="#ffffff" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700">All-Day Continuous Duty</text>
+  <text x="652" y="290" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Stable oil viscosity in 100°F summer work</text>
+</svg>

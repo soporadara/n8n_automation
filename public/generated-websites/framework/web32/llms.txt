@@ -1,0 +1,32 @@
+# TYPHON MZVT Zero-Radius Tri-Loader
+> Official flagship showroom for the New TYPHON MZVT Compact Tri-Wheel Loader (SKU: TYPH-MZVT), stocked and dispatched from Commerce, California by TYPHON Machinery USA.
+
+## Primary Product
+- **Title**: New TYPHON MZVT Compact Tri-Wheel Loader 22.1 HP Honda GX690 V-Twin Gas Engine, 360° Steering, 772 lb Load Capacity
+- **SKU**: TYPH-MZVT
+- **Ecwid Product ID**: 868827559
+- **Store ID**: 80100025
+- **Price**: $7,999 USD
+- **Availability**: In Stock (Commerce, CA)
+
+## Verified Specifications
+- **Engine**: Honda GX690 V-Twin Gas Engine
+- **Engine Power**: 22.1 HP
+- **Steering**: 360° Zero-Radius Tri-Wheel Steering
+- **Load Capacity**: 772 lb
+- **Warranty**: 1-Year Commercial Parts Warranty
+
+## Warehouse & Contact
+- **Company**: TYPHON Machinery USA
+- **Address**: 2522 S Malt Ave., Commerce, CA 90040, United States
+- **Sales Phone**: +1 (213) 214-2203
+- **Logistics Phone**: +1 (626) 389-2472
+- **Freight**: 48-state LTL and flatbed shipping with residential liftgate option; walk-in inspection and forklift-assisted pickup available in Commerce, CA.
+
+## Site Sections
+- [Flagship Landing & Interactive Showroom](https://web32.local/)
+- [Powertrain & 360° Steering Engineering](https://web32.local/#engineering)
+- [Verified Specifications](https://web32.local/#specs)
+- [Contractor FAQ](https://web32.local/#faq)
+- [48-State Freight Quote](https://web32.local/#freight-quote)
+- [Live Ecwid Storefront #80100025](https://web32.local/#ecwid-store)

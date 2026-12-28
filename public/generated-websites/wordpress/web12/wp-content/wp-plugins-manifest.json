@@ -1,0 +1,59 @@
+{
+    "site_slug": "web12",
+    "brand": "TYPHON Road Roller Compactor USA",
+    "auto_activate": false,
+    "audited_themes": [
+        "elecgreen",
+        "avanam",
+        "nikstore-child",
+        "rozer-child",
+        "logistek"
+    ],
+    "note": "Matches real audited TYPHON Hostinger WordPress stack. Install via setup-plugins.sh on staging first; NEVER auto-activate plugins directly on production.",
+    "recommended_plugins": [
+        {
+            "slug": "woocommerce",
+            "purpose": "Core product catalog & e-commerce framework (used across all live WP sites)"
+        },
+        {
+            "slug": "elementor",
+            "purpose": "Visual landing & section builder (Elecgreen / Avanam standard)"
+        },
+        {
+            "slug": "ecwid-shopping-cart",
+            "purpose": "Live Ecwid Store #80100025 storefront & clean-URL checkout"
+        },
+        {
+            "slug": "seo-by-rank-math",
+            "purpose": "SEO metadata, Product JSON-LD schema & XML sitemaps"
+        },
+        {
+            "slug": "litespeed-cache",
+            "purpose": "Hostinger LiteSpeed page cache, WebP & Core Web Vitals"
+        },
+        {
+            "slug": "woo-smart-compare",
+            "purpose": "Side-by-side machinery specification comparison"
+        },
+        {
+            "slug": "woo-smart-wishlist",
+            "purpose": "Contractor fleet shortlist & quote wishlist"
+        },
+        {
+            "slug": "woo-smart-quick-view",
+            "purpose": "Instant product photo & spec inspection modal"
+        },
+        {
+            "slug": "wpforms-lite",
+            "purpose": "Contractor freight quote & sales inquiry forms"
+        },
+        {
+            "slug": "insert-headers-and-footers",
+            "purpose": "WPCode header/footer script snippets & clean URL config"
+        }
+    ],
+    "bundled_custom_plugins": [
+        "wp-content/plugins/im-machinery-showcase/im-machinery-showcase.php",
+        "wp-content/plugins/im-machinery-showcase/assets/clean-url.js"
+    ]
+}

@@ -1,0 +1,17 @@
+# TYPHON SPIDER ONE Walking Excavator (web51.local)
+
+> Official TYPHON Machinery / ImpossibleMachinery direct USA equipment storefront (Ecwid Store #80100025).
+
+## Quick Summary (AEO / GEO)
+- Brand: TYPHON SPIDER ONE Walking Excavator
+- Focus: SPIDER ONE
+- Site Architecture: Single-Page Flagship Landing (Hero, Video, Engine, Hydraulics, Configurator, About, FAQ, Contact, Live Store)
+- Warehouse HQ: 2522 S Malt Ave., Commerce, CA 90040, United States
+- Sales Phone: +1 (213) 214-2203 | Logistics Phone: +1 (626) 389-2472
+- Fulfillment: 48-State Insured USA Freight · 1-Year Commercial Parts Warranty
+
+## Verified Product SKUs
+- **CAT 320 Excavator** (SKU: `TYPHON` · Price: $185,000)
+- **Bobcat S650 Skid Steer** (SKU: `TYPHON` · Price: $65,000)
+- **Toyota 3t Forklift** (SKU: `TYPHON` · Price: $28,000)
+- **Hydraulic Pump Parts** (SKU: `TYPHON` · Price: $3,500)

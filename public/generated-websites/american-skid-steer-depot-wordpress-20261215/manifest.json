@@ -11,8 +11,25 @@
     "agy_summary": null,
     "products_count": 4,
     "images_per_product": 5,
-    "preview_url": "http://127.0.0.1:8000/generated-websites/american-skid-steer-depot-wordpress-20261215/index.html",
-    "download_url": "http://127.0.0.1:8000/generated-websites/american-skid-steer-depot-wordpress-20261215/american-skid-steer-depot-wordpress-20261215-wp-theme.zip",
+    "preview_url": "http://127.0.0.1:8095/generated-websites/american-skid-steer-depot-wordpress-20261215/index.html",
+    "download_url": "http://127.0.0.1:8095/n8n/websites/american-skid-steer-depot-wordpress-20261215/download",
     "built_at": "2026-12-15T07:43:35+07:00",
-    "schedule": "Daily 07:30 AM (Asia/Phnom_Penh)"
+    "schedule": "Daily 07:30 AM (Asia/Phnom_Penh)",
+    "web_name": "american-skid-steer-depot-wordpress-20261215",
+    "folder_group": "wordpress",
+    "relative_dir": "american-skid-steer-depot-wordpress-20261215",
+    "shop_url": "http://127.0.0.1:8095/generated-websites/american-skid-steer-depot-wordpress-20261215/index.html#ecwid-store",
+    "manager_url": "http://127.0.0.1:8095/n8n/websites/american-skid-steer-depot-wordpress-20261215/manager",
+    "qc_passed": true,
+    "qc_score": 100,
+    "qc_issues": [],
+    "qc_auto_fixes": [
+        "Fixed relative ../_assets/ image URLs to root-relative /generated-websites/_assets/",
+        "Removed internal technical label from visible UI (\u00b7 Clean URLs)",
+        "Removed internal technical label from visible UI (Clean URLs Active)",
+        "Generated GEO llms.txt manifest",
+        "Generated SEO/GEO robots.txt",
+        "Repackaged american-skid-steer-depot-wordpress-20261215-wordpress-full.zip after auto-fixes"
+    ],
+    "qc_checked_at": "2026-12-28T08:16:28+07:00"
 }

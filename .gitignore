@@ -11,12 +11,21 @@ All_update/kiuq-n8n/.runtime/
 All_update/kiuq-n8n/workflows/.removed_backup/
 
 # Laravel Storage & Caches
-/storage/logs/*.log
+/storage/logs/
+/storage/app/
 /storage/framework/cache/data/*
 /storage/framework/sessions/*
 /storage/framework/views/*.php
 /bootstrap/cache/*.php
 !/bootstrap/cache/.gitignore
+
+# Local SQLite runtime database & WAL files
+/database/database.sqlite
+/database/database.sqlite-shm
+/database/database.sqlite-wal
+
+# Auto-rebuilt website ZIP bundles
+/public/generated-websites/**/*.zip
 
 # Large local reference documents (>100MB GitHub limit)
 /blog_template.docx

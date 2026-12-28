@@ -1,0 +1,35 @@
+{
+    "site_slug": "web2",
+    "brand": "ImpossibleMachinery WEB2",
+    "auto_activate": false,
+    "note": "Install via setup-plugins.sh on staging first; NEVER auto-activate plugins directly on production.",
+    "recommended_plugins": [
+        {
+            "slug": "ecwid-shopping-cart",
+            "purpose": "Live Ecwid storefront & clean-URL checkout"
+        },
+        {
+            "slug": "wordpress-seo",
+            "purpose": "Yoast SEO metadata, XML sitemaps & schema"
+        },
+        {
+            "slug": "wpforms-lite",
+            "purpose": "Contractor quote & freight inquiry forms"
+        },
+        {
+            "slug": "litespeed-cache",
+            "purpose": "Page cache, WebP optimization & Core Web Vitals"
+        },
+        {
+            "slug": "wordfence",
+            "purpose": "Firewall & malware scanning"
+        },
+        {
+            "slug": "updraftplus",
+            "purpose": "Scheduled off-site database & file backups"
+        }
+    ],
+    "bundled_custom_plugins": [
+        "wp-content/plugins/im-machinery-showcase/im-machinery-showcase.php"
+    ]
+}

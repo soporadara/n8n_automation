@@ -1,0 +1,8 @@
+# KIUQ Auto-Generated Ecwid Clean URL Rewrite (Removes #! Hashbang from Product Links)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.html [L]
+</IfModule>

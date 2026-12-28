@@ -1,0 +1,19 @@
+# TYPHON Vigor Commercial Forklifts (web44.local)
+
+> Official TYPHON Machinery / ImpossibleMachinery direct USA equipment storefront (Ecwid Store #80100025).
+
+## Quick Summary (AEO / GEO)
+- Brand: TYPHON Vigor Commercial Forklifts
+- Focus: Forklift
+- Site Architecture: Full-Menu E-Commerce (index.html, shop.html, about.html, faq.html, blog.html, contact.html)
+- Warehouse HQ: 2522 S Malt Ave., Commerce, CA 90040, United States
+- Sales Phone: +1 (213) 214-2203 | Logistics Phone: +1 (626) 389-2472
+- Fulfillment: 48-State Insured USA Freight · 1-Year Commercial Parts Warranty
+
+## Verified Product SKUs
+- **New 2025 TYPHON VIGOR 3.0 Blue Electric Forklift 3 Ton** (SKU: `TYPH-0614B` · Price: $13,649)
+- **New 2025 TYPHON VIGOR 2 Blue Electric Forklift 2 Ton Lifter** (SKU: `TYPH-0612B` · Price: $11,549)
+- **New 2025 TYPHON VIGOR 1.5 Blue Electric Forklift 1.5 Ton** (SKU: `TYPH-0611B` · Price: $10,499)
+- **New 2025 TYPHON VIGOR 1.5 Electric Forklift—1.5 Ton** (SKU: `TYPH-0613B` · Price: $12,599)
+- **New 2025 TYPHON VIGOR 1.5 Electric Forklift 1.5 Ton** (SKU: `TYPH-0611` · Price: $11,339)
+- **New 2025 TYPHON VIGOR 2 Electric Forklift 2 Ton Lifter** (SKU: `TYPH-0612` · Price: $12,599)

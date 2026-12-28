@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Store — TYPHON STOMP X1300 &amp; Skid Steer Inventory</title>
+  <meta name="description" content="Official live TYPHON Machinery USA inventory for STOMP X1300 mini skid steers, compact track loaders, and hydraulic attachments." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, sans-serif; background: #f6f7f9; color: #0f172a; }
+    h1, h2 { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.025em; }
+    .nav {
+      position: sticky; top: 0; z-index: 80;
+      background: rgba(10, 14, 24, 0.94); backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.1); padding: 14px 0;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 22px; }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: #fff; }
+    .brand img { height: 26px; filter: brightness(0) invert(1); }
+    .btn-back {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px;
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+      color: #fff; text-decoration: none; font-size: 13px; font-weight: 700;
+    }
+    .btn-back:hover { background: rgba(255,255,255,0.18); }
+    .store-hero {
+      background: linear-gradient(125deg, #070a11 0%, #151c2e 65%, #2a1019 100%);
+      color: #fff; padding: 36px 0; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .store-card {
+      margin: 28px auto 64px; background: #fff; border-radius: 22px;
+      border: 1px solid rgba(15,23,42,0.09); padding: 24px;
+      box-shadow: 0 20px 50px -28px rgba(15,23,42,0.18);
+    }
+    .chip {
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
+      color: #fff; cursor: pointer;
+    }
+    .chip:hover { background: #dc2626; border-color: #dc2626; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <img src="/generated-websites/_assets/typhon-logo.png" alt="TYPHON Machinery" />
+        <span style="font-family:'Space Grotesk',sans-serif;font-weight:800;font-size:15px;">TYPHON STOMP X1300 · Live Store</span>
+      </a>
+      <a href="index.html" class="btn-back">← Back to STOMP X1300 Showroom</a>
+    </div>
+  </header>
+
+  <section class="store-hero">
+    <div class="container" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#f87171;font-weight:700;letter-spacing:0.12em;">OFFICIAL TYPHON USA DIRECT STORE</div>
+        <h1 style="font-size:clamp(24px,3.2vw,34px);margin-top:6px;">TYPHON STOMP X1300 &amp; Skid Steer Inventory</h1>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="chip" onclick="filterStore('STOMP')">All STOMP Loaders</button>
+        <button type="button" class="chip" onclick="filterStore('STOMP V900')">STOMP V900</button>
+        <button type="button" class="chip" onclick="filterStore('Auger')">Augers</button>
+        <button type="button" class="chip" onclick="filterStore('Grapple')">Grapples</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="store-card">
+      <div id="my-store-80100025"></div>
+      <script data-cfasync="false" type="text/javascript" src="https://app.ecwid.com/script.js?80100025&data_platform=code&data_date=2026-02-23" charset="utf-8"></script>
+      <script type="text/javascript">
+        window.ec = window.ec || {};
+        window.ec.config = window.ec.config || {};
+        window.ec.config.storefrontUrls = window.ec.config.storefrontUrls || {};
+        window.ec.config.storefrontUrls.cleanUrls = true;
+        xProductBrowser("categoriesPerRow=3","views=grid(20,3) list(60) table(60)","categoryView=grid","searchView=list","id=my-store-80100025");
+
+        function filterStore(kw) {
+          if (window.Ecwid && typeof Ecwid.openPage === 'function') {
+            Ecwid.openPage('search', { keywords: kw });
+          }
+        }
+
+        // Auto-open the exact product or SKU clicked from the Home Page!
+        window.Ecwid = window.Ecwid || {};
+        Ecwid.OnAPILoaded = Ecwid.OnAPILoaded || [];
+        Ecwid.OnAPILoaded.push(function () {
+          const params = new URLSearchParams(window.location.search);
+          const pid = params.get('product');
+          const q = params.get('q');
+          if (pid && /^\d+$/.test(pid)) {
+            Ecwid.openPage('product', { id: Number(pid) });
+          } else if (q) {
+            Ecwid.openPage('search', { keywords: q });
+          } else {
+            Ecwid.openPage('search', { keywords: 'STOMP' });
+          }
+        });
+      </script>
+    </div>
+  </main>
+</body>
+</html>

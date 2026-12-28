@@ -1,0 +1,19 @@
+# TYPHON Road Roller Compactor USA (web33.local)
+
+> Official TYPHON Machinery / ImpossibleMachinery direct USA equipment storefront (Ecwid Store #80100025).
+
+## Quick Summary (AEO / GEO)
+- Brand: TYPHON Road Roller Compactor USA
+- Focus: Road Roller
+- Site Architecture: Full-Menu E-Commerce (index.html, shop.html, about.html, faq.html, blog.html, contact.html)
+- Warehouse HQ: 2522 S Malt Ave., Commerce, CA 90040, United States
+- Sales Phone: +1 (213) 214-2203 | Logistics Phone: +1 (626) 389-2472
+- Fulfillment: 48-State Insured USA Freight · 1-Year Commercial Parts Warranty
+
+## Verified Product SKUs
+- **TYPHON Fury 10 Mini Road Roller 1Ton Hydraulic oil B&S 13.5hp gas USA air-cooled** (SKU: `TYPH-0901N` · Price: $6,614)
+- **TYPHON FURY 20 Mini Road Roller 2Ton Hydraulic Oil Vibratory B&S 23hp USA engine** (SKU: `TYPH-0903` · Price: $12,599)
+- **TYPHON FURY 15 Mini Road Roller 1.5Ton 13.5 hp B&S Gas Engine Hydraulic Steering** (SKU: `TYPH-0902N` · Price: $8,399)
+- **TYPHON TERROR ONE STORM 1 Ton Mini Excavator Trench Digger with Hydraulic Oil Cooler Canopy & Wide Bucket Ideal for Garden, Farm, Park & Road Work Digging, Drilling, Bull-Dozing** (SKU: `TYPH-0113` · Price: $5,249)
+- **TYPHON FURY 1.5 Ton Vibratory Compactor Asphalt Roller USA** (SKU: `TYPH-0915` · Price: $16,379)
+- **TYPHON 10hp EPA B&S FURY Walk behind Vibratory Roller** (SKU: `TYPH-0906` · Price: $5,249)

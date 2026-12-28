@@ -1,0 +1,16 @@
+/*
+Theme Name: TYPHON SPIDER ONE Walking Excavator
+Theme URI: https://web10.local/
+Author: TYPHON Machinery USA
+Author URI: https://web10.local/
+Description: Luxury industrial dealership showroom theme for the TYPHON SPIDER ONE Konstructz Series walking mini excavator and 1-ton tracked models, featuring KUVUO Deep Emerald Editorial styling and live Ecwid #80100025 integration.
+Version: 1.0.0
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: typhon-spider-one
+*/
+
+@import url('./assets/css/showroom.css');
