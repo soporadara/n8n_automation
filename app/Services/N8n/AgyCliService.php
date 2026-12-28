@@ -105,7 +105,7 @@ class AgyCliService
                 $imgs = implode(', ', array_slice((array) ($ep['images'] ?? []), 0, 5));
                 $lines[] = "- SKU: {$ep['sku']} | Ecwid Product ID: {$ep['ecwid_id']} | Price: \${$ep['price']} | Title: {$ep['name']} | Specs: " . implode(' · ', (array) ($ep['specs'] ?? [])) . " | Gallery URLs: {$imgs}";
             }
-            $lines[] = "CRITICAL INTERACTION RULE: When a visitor clicks 'See More' or 'Buy Now' on any product card, scroll to `#ecwid-store` and call `Ecwid.openPage('product', { id: <Ecwid Product ID> })`! Also include a Search-in-Script bar calling `Ecwid.openPage('search', { keywords: query })`.";
+            $lines[] = "CRITICAL INTERACTION RULE: NEVER embed the Ecwid storefront script on `index.html` (Home Page)! Always put the Ecwid store script on a dedicated `shop.html` page (which reads `?product=<ID>` or `?q=<SKU>` via `Ecwid.OnAPILoaded` and opens that product automatically). When a visitor clicks 'View Product', 'See More', or 'Buy Now' on ANY product card on `index.html`, link directly to `shop.html?product=<Ecwid Product ID>`!";
             $productFocusRule = implode("\n", $lines);
             $assetsList = [];
             foreach (array_slice($ecwidProducts, 0, 6) as $ep) {
@@ -172,13 +172,11 @@ class AgyCliService
         }
 
         $storeDirective = $customScript !== ''
-            ? "EMBED THIS EXACT STORE SCRIPT inside `#ecwid-store`:\n{$customScript}"
+            ? "DEDICATED STORE PAGE RULE (`shop.html` ONLY — NEVER ON `index.html`!):\n- DO NOT embed the store script on `index.html`! Keep `index.html` fast, visual, and clean.\n- Put this exact store script inside a dedicated `shop.html` page, and link every 'View Product' / 'See More' / 'Order Now' button on `index.html` directly to `shop.html?product=<ID>` or `shop.html?q=<SKU>`:\n{$customScript}"
             : implode("\n", [
-                "EMBED LIVE ECWID STORE (`#{$storeId}`) WITH CLEAN URLS (ZERO `#!` HASHBANGS) + INTERACTIVE SEARCH-IN-SCRIPT:",
-                "- Configure: `window.ec = window.ec || {}; window.ec.config = window.ec.config || {}; window.ec.config.storefrontUrls = { cleanUrls: true };`",
-                "- Load: `<script data-cfasync=\"false\" src=\"https://app.ecwid.com/script.js?{$storeId}&data_platform=code\" charset=\"utf-8\" async></script>`",
-                "- Mount `<div id=\"my-store-{$storeId}\"></div>` + `xProductBrowser(\"categoriesPerRow=3\",\"views=grid(20,3) list(60) table(60)\",\"categoryView=grid\",\"searchView=list\",\"id=my-store-{$storeId}\");`",
-                "- Include a clean **Search in Store Script** input + quick-search chips that call `window.Ecwid.openPage('search', { keywords: query })` cleanly (queuing via `Ecwid.OnAPILoaded.add` if still loading).",
+                "DEDICATED STORE PAGE RULE (`shop.html` ONLY — NEVER EMBED STORE SCRIPT ON `index.html`!):",
+                "- DO NOT mount `<div id=\"my-store-{$storeId}\">` on `index.html`! Every 'View Product' / 'See More' / 'Order in Live Store' button on `index.html` MUST navigate directly to `shop.html?product=<Ecwid Product ID>` (or `shop.html?q=<SKU>`).",
+                "- Create a dedicated, matching-branded `shop.html` page that mounts `<div id=\"my-store-{$storeId}\"></div>` with `cleanUrls: true`, loads `https://app.ecwid.com/script.js?{$storeId}&data_platform=code`, calls `xProductBrowser(...)`, and uses `Ecwid.OnAPILoaded` + `URLSearchParams` to automatically open `?product=<ID>` or `?q=<SKU>` the instant the visitor arrives!",
             ]);
 
         $stackInstructions = $stack === 'wordpress'
@@ -209,14 +207,14 @@ class AgyCliService
                 "5. About Us Section (TYPHON Machinery USA, Commerce CA warehouse, pre-delivery hydraulic QC, 1-year commercial parts warranty, 48-state freight).",
                 "6. Contractor FAQ Accordion (backed by matching `FAQPage` JSON-LD schema).",
                 "7. Contact & 48-State Freight Quote Section (interactive form + Sales & Logistics phone lines + Commerce CA map link).",
-                "8. Embedded Live Ecwid Store `#{$storeId}` with Quick-Filter SKU chips & Search-in-Script.",
-                "9. Unique Assigned Footer + full JSON-LD (`Organization`, `LocalBusiness`, `Product` with `AggregateOffer`, `FAQPage`, `BreadcrumbList`).",
-                "10. Also generate `llms.txt` and `robots.txt` in the working directory for GEO (Generative Engine Optimization).",
+                "8. Unique Verified Contractor Reviews (3 brand-new, machine-specific customer reviews with unique names, unique US cities/states, and real jobsite stories — NEVER repeat generic or identical reviews across websites!).",
+                "9. Direct-Click Live Store Page (`shop.html` ONLY — NEVER embed the Ecwid store script on `index.html`! Every 'View Product' / 'See More' button on `index.html` links directly to `shop.html?product=<ID>` or `shop.html?q=<SKU>`).",
+                "10. Unique Assigned Footer + full JSON-LD (`Organization`, `LocalBusiness`, `Product` with `AggregateOffer`, `FAQPage`, `BreadcrumbList`) + `llms.txt` and `robots.txt`.",
             ])
             : implode("\n", [
                 "FULL-MENU E-COMMERCE ARCHITECTURE (MULTI-PAGE — ZERO MESSY TEXTS):",
-                "- Build `index.html` (Hero + Video Banner + Engine & Feature Selling Points + Featured Front Products + AEO Quick-Answer + Reviews + Live Store Preview), plus cohesive linked sub-pages: `shop.html` (live store script), `about.html`, `faq.html` (with `FAQPage` JSON-LD), `blog.html`, `contact.html`, plus `llms.txt` and `robots.txt` for SEO/GEO/AEO.",
-                "- Use the exact Unique Assigned Header & Footer consistently across all pages of THIS site (never copy another site's header/footer).",
+                "- Build `index.html` (Hero + Motion Banner + Engine & Feature Selling Points + Featured Front Products linking directly to `shop.html?product=<ID>` + Unique Contractor Reviews — NO Ecwid store script embedded on `index.html`!), plus cohesive linked sub-pages: `shop.html` (dedicated live store script page), `about.html`, `faq.html` (with `FAQPage` JSON-LD), `blog.html`, `contact.html`, plus `llms.txt` and `robots.txt`.",
+                "- Use the exact Unique Assigned Color Palette, Typography, Header & Footer consistently across all pages of THIS site (never copy another site's colors, design, reviews, or copy!).",
             ]);
 
         $prompt = implode("\n", [
@@ -229,7 +227,8 @@ class AgyCliService
             $pageStructureDirective,
             "",
             "QUALITY & ANTI-CLUTTER GUARDRAILS:",
-            "- NEVER reuse the same layout, header, or footer as previous sites — strictly implement the Unique Assigned Header, Footer, and Hero Layout above.",
+            "- 100% UNIQUE DESIGN, COLOR PALETTE, COPY & REVIEWS EVERY SINGLE SITE: NEVER reuse the same layout, color theme, headlines, FAQs, or customer reviews as any previous website — invent original, product-specific contractor testimonials (unique full names, unique US cities/states, unique jobsite projects) and strictly implement the Unique Assigned Header, Footer, Palette, and Hero Layout above.",
+            "- NO STORE SCRIPT ON HOME PAGE (`index.html`): Put the Ecwid script exclusively on `shop.html`. Clicking 'View Product' or 'See More' on `index.html` goes straight to `shop.html?product=<ID>` (or `shop.html?q=<SKU>`).",
             "- NEVER print internal technical labels like 'SEO', 'GEO', 'AEO Verified', 'Clean URLs', or 'llms.txt' in visible customer-facing UI text, badges, headings, or footers — keep SEO/GEO/AEO strictly invisible in `<meta>`, JSON-LD, `llms.txt`, and `robots.txt`.",
             "- Keep copy punchy, visual, and scannable (2–3 line paragraphs max, bold engineering selling points, real numbers, generous whitespace — ZERO messy text blocks).",
             "- Light-first architectural showroom with crisp hairline borders, `object-contain` studio product frames, rich real jobsite/engine/cabin photography.",

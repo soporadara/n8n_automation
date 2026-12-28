@@ -175,10 +175,8 @@ class AiWebsiteBuilderService
             File::put($outDir . '/.htaccess', $this->renderHtaccess());
             $this->writeSeoGeoAeoFiles($outDir, $brandName, $domain, $ecwidStoreId, $siteMode, $products, $nicheHint);
 
-            // For Full-Menu E-Commerce mode, generate real multi-page files (shop.html, about.html, faq.html, blog.html, contact.html)
-            if ($siteMode === 'ecommerce') {
-                $this->writeEcommerceSubpages($outDir, $brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $theme, $products, $customStoreScript, $aiCopy);
-            }
+            // Always generate dedicated shop.html (and subpages) so Ecwid store script NEVER clutters index.html Home Page!
+            $this->writeEcommerceSubpages($outDir, $brandName, $domain, $websiteClass, $ecwidStoreId, $accent, $dark, $theme, $products, $customStoreScript, $aiCopy);
 
             // Always include real SQL Database schema + seed (Code + Database in every build!)
             $this->writeDatabaseBundle($outDir, $slug, $brandName, $domain, $websiteClass, $ecwidStoreId, $siteMode, $stack, $products, $aiCopy);
@@ -199,9 +197,9 @@ class AiWebsiteBuilderService
         }
 
         $previewUrl = url('/generated-websites/' . $relSitePath . '/' . ltrim($entryFile, '/'));
-        $shopUrl = $siteMode === 'ecommerce' && File::exists($outDir . '/shop.html')
+        $shopUrl = File::exists($outDir . '/shop.html')
             ? url('/generated-websites/' . $relSitePath . '/shop.html')
-            : $previewUrl . '#ecwid-store';
+            : $previewUrl;
         $manifest = [
             'slug'               => $slug,
             'web_name'           => $slug,
@@ -1550,12 +1548,12 @@ HTML);
             ? e((string) $aiCopy['hero_sub'])
             : ($isExcavatorFocus ? 'EPA-certified Kubota diesel compact mini excavator with hydraulic thumb, dual auxiliary lines, and direct USA warehouse delivery.' : $theme['hero_sub']);
         $extraCss = $theme['extra_css'];
-        $seeMoreTarget = $siteMode === 'ecommerce' ? 'shop.html' : '#ecwid-store';
+        $seeMoreTarget = 'shop.html';
         $navLinksHtml = $siteMode === 'ecommerce'
-            ? '<a href="index.html">Home</a><a href="#fleet">Featured Fleet</a><a href="shop.html">All Equipment</a><a href="blog.html">Buying Guides</a><a href="about.html">About</a><a href="contact.html">Contact</a>'
-            : '<a href="#configurator">Color Studio</a><a href="#engineering">Engineering</a><a href="#fleet">Fleet</a><a href="#guides">Guides &amp; FAQ</a><a href="#ecwid-store">Live Store</a>';
-        $navCtaHref = $siteMode === 'ecommerce' ? 'shop.html' : '#ecwid-store';
-        $navCtaLabel = $siteMode === 'ecommerce' ? 'Shop All Equipment →' : 'See Store &amp; Pricing →';
+            ? '<a href="index.html">Home</a><a href="#fleet">Featured Fleet</a><a href="shop.html">Live Store</a><a href="blog.html">Buying Guides</a><a href="about.html">About</a><a href="contact.html">Contact</a>'
+            : '<a href="#configurator">Color Studio</a><a href="#engineering">Engineering</a><a href="#fleet">Fleet</a><a href="#guides">Guides &amp; FAQ</a><a href="shop.html">Live Store ↗</a>';
+        $navCtaHref = 'shop.html';
+        $navCtaLabel = 'View Products &amp; Pricing →';
         $heroTagText = ! empty($aiCopy['hero_tag']) ? e((string) $aiCopy['hero_tag']) : 'USA Warehouse Stock · 48-State Freight · 1-Year Warranty';
         $storeWidgetHtml = $customStoreScript !== ''
             ? $customStoreScript
@@ -1930,37 +1928,18 @@ HTML);
         </div>
     </section>
 
-    <!-- Embedded Live Ecwid Store (Clean URLs, Zero #!) + Direct Script Search -->
+    <!-- Direct Click-Through Banner to Dedicated Live Store Page (Store Script Lives on shop.html Only!) -->
     <section class="store-wrap" id="ecwid-store">
         <div class="wrap">
-            <div class="store-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
-                    <div>
-                        <h2 style="font-size:26px;">Live Storefront &amp; Script Search</h2>
-                        <p style="font-size:13px;color:var(--muted);">Official Store #{$storeId} · Search real-time stock, pricing, and compatible attachments</p>
-                    </div>
-                    <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;">● In-Stock USA Dispatch</span>
+            <div class="store-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;">
+                <div>
+                    <div style="font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:{$accent};margin-bottom:6px;">Direct Factory Store · In-Stock USA Dispatch</div>
+                    <h2 style="font-size:26px;margin-bottom:4px;">View Full Product Inventory &amp; Live Pricing</h2>
+                    <p style="font-size:13.5px;color:var(--muted);">Click directly into our dedicated storefront to check real-time stock, financing, attachments, and freight checkout.</p>
                 </div>
-
-                <!-- Interactive Search-in-Script Bar -->
-                <form onsubmit="event.preventDefault(); searchInStoreScript(document.getElementById('store-script-q').value);"
-                      style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
-                    <input id="store-script-q" type="text" value="{$defaultSearchEsc}"
-                           placeholder="Search in store script (e.g. TERROR XVII STORM, Mini Excavator, Hydraulic Thumb)..."
-                           style="flex:1;min-width:240px;padding:11px 16px;border-radius:12px;border:1.5px solid #cbd5e1;font-size:14px;outline:none;" />
-                    <button type="submit" class="btn-accent" style="padding:11px 22px;border-radius:12px;font-size:13.5px;border:none;cursor:pointer;">🔍 Search in Store Script</button>
-                </form>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px;font-size:12px;">
-                    <span style="color:var(--muted);font-weight:600;">Quick Search:</span>
-                    <button type="button" onclick="searchInStoreScript('TERROR XVII STORM')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">TERROR XVII STORM</button>
-                    <button type="button" onclick="searchInStoreScript('TERROR XVII')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">TERROR XVII</button>
-                    <button type="button" onclick="searchInStoreScript('Mini Excavator')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Mini Excavator</button>
-                    <button type="button" onclick="searchInStoreScript('Hydraulic Thumb')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Hydraulic Thumb</button>
-                    <button type="button" onclick="searchInStoreScript('Auger')" style="padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;font-size:11.5px;cursor:pointer;">Auger &amp; Attachments</button>
-                    <span id="store-search-status" style="margin-left:auto;color:#059669;font-weight:700;font-size:11.5px;"></span>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                    <a href="shop.html?q={$defaultSearchEsc}" class="btn-accent" style="padding:13px 24px;border-radius:12px;font-size:14px;text-decoration:none;">View Products in Live Store →</a>
                 </div>
-
-                {$storeWidgetHtml}
             </div>
         </div>
     </section>
@@ -2102,25 +2081,11 @@ HTML);
         };
         function openInEcwid(product) {
             closeInspect();
-            if (SITE_MODE === 'ecommerce' && SEE_MORE_TARGET === 'shop.html') {
-                window.location.href = 'shop.html?q=' + encodeURIComponent(product.sku || product.model || product.name);
+            if (product && product.ecwid_id && Number(product.ecwid_id) > 100000) {
+                window.location.href = 'shop.html?product=' + encodeURIComponent(String(product.ecwid_id));
                 return;
             }
-            const storeEl = document.getElementById('ecwid-store');
-            if (storeEl) storeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            const openProd = () => {
-                if (window.Ecwid && typeof window.Ecwid.openPage === 'function') {
-                    try {
-                        if (product.ecwid_id && Number(product.ecwid_id) > 100000) {
-                            window.Ecwid.openPage('product', { id: Number(product.ecwid_id) });
-                        } else {
-                            window.Ecwid.openPage('search', { keywords: product.sku || product.model || product.name });
-                        }
-                    } catch (e) {}
-                }
-            };
-            if (window.Ecwid && typeof window.Ecwid.openPage === 'function') openProd();
-            else if (window.Ecwid && window.Ecwid.OnAPILoaded) window.Ecwid.OnAPILoaded.add(openProd);
+            window.location.href = 'shop.html?q=' + encodeURIComponent((product && (product.sku || product.model || product.name)) || '');
         }
         window.openInspect = function(idx) {
             const p = PRODUCTS[idx];
