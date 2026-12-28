@@ -721,7 +721,7 @@
             });
             this.fetchStatus(true);
             setInterval(() => {
-                if (this.runningCount > 0) {
+                if (this.runningCount > 0 || this.runs.some(r => r.running)) {
                     this.liveFrac = +(this.liveFrac + 0.25).toFixed(2);
                     this.tickOffset = Math.floor(this.liveFrac);
                 }
@@ -822,7 +822,7 @@
                 </select>
             </label>
 
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400" x-show="filteredRuns().length > 0">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-400" x-show="workflowFilter !== 'all' && filteredRuns().length > 0">
                 <span>Run</span>
                 <select :value="activeRun() ? activeRun().id : ''"
                         @change="stopReplay(); selectedRunId = Number($event.target.value) || null; selectedNodeIdx = null"
@@ -961,6 +961,17 @@
                                     <template x-if="part.run && part.run.doc_url">
                                         <a :href="part.run.doc_url" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.22);text-decoration:none;" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">📄 View Doc ↗</a>
                                     </template>
+                                    <template x-if="part.run && part.run.failed">
+                                        <form method="POST" action="{{ route('n8n.autonomous.trigger') }}" class="inline">
+                                            @csrf
+                                            <input type="hidden" name="action" :value="part.key === 'website' ? 'build-website' : (part.key === 'qc' ? 'qc-all' : 'write-blog')">
+                                            <button type="submit"
+                                                    style="background:linear-gradient(135deg,#dc2626,#f43f5e);color:#fff;border:0;"
+                                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer shadow">
+                                                ↻ Retry Now
+                                            </button>
+                                        </form>
+                                    </template>
                                     <button type="button" x-show="workflowFilter === 'all'" @click="selectWorkflowFilter(part.key)"
                                             style="background:rgba(255,255,255,0.08);color:#cbd5e1;border:1px solid rgba(255,255,255,0.14);"
                                             class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer hover:text-white">Focus ↗</button>
@@ -1051,28 +1062,33 @@
                                                                 </span>
                                                                 <span x-show="partNodeState(part.bp, part.run, idx) === 'failed'"
                                                                       style="background:rgba(220,38,38,0.25);color:#fecaca;border:1px solid rgba(239,68,68,0.55);"
-                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ 0%</span>
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">✕ FAILED</span>
                                                                 <span x-show="partNodeState(part.bp, part.run, idx) === 'pending'"
                                                                       style="background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);"
-                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono">0%</span>
+                                                                      class="px-2 py-0.5 rounded-full text-[9.5px] font-black font-mono"
+                                                                      x-text="part.run?.failed ? 'SKIPPED' : '0%'"></span>
                                                             </div>
                                                         </div>
 
                                                         <div class="text-[11px] text-slate-300/85 leading-snug truncate" x-text="node.sub"></div>
+                                                        <div x-show="partNodeState(part.bp, part.run, idx) === 'failed' && part.run?.error_summary"
+                                                             class="mt-1.5 px-2 py-1 rounded-md text-[10px] font-semibold text-rose-200 leading-snug"
+                                                             style="background:rgba(220,38,38,0.22);border:1px solid rgba(239,68,68,0.4);"
+                                                             x-text="part.run?.error_summary"></div>
 
                                                         <!-- 0-100% Box Progress Footer -->
                                                         <div class="mt-2.5 pt-2 border-t border-white/10">
                                                             <div class="h-1.5 rounded-full overflow-hidden mb-1" style="background:rgba(255,255,255,0.08);">
                                                                 <div class="h-full rounded-full transition-all duration-300"
                                                                      :class="(partNodeState(part.bp, part.run, idx) === 'active' && partLiveAnimating(part.run)) ? 'im-bar-shimmer' : ''"
-                                                                     :style="'width:' + partNodePercent(part.bp, part.run, idx) + '%;background:' + (partNodeState(part.bp, part.run, idx) === 'done' ? '#10b981' : (partNodeState(part.bp, part.run, idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
+                                                                     :style="'width:' + (partNodeState(part.bp, part.run, idx) === 'failed' ? 100 : partNodePercent(part.bp, part.run, idx)) + '%;background:' + (partNodeState(part.bp, part.run, idx) === 'done' ? '#10b981' : (partNodeState(part.bp, part.run, idx) === 'failed' ? '#dc2626' : 'linear-gradient(90deg,#dc2626,#fb7185)'))"></div>
                                                             </div>
                                                             <div class="flex items-center justify-between text-[9.5px] font-bold">
                                                                 <span :style="partNodeState(part.bp, part.run, idx) === 'done' ? 'color:#6ee7b7;' : (partNodeState(part.bp, part.run, idx) === 'active' ? 'color:#fda4af;' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
-                                                                      x-text="partNodeState(part.bp, part.run, idx) === 'done' ? (idx === partLastProgressIdx(part.bp, part.run) ? 'Finished' : 'Done') : (partNodeState(part.bp, part.run, idx) === 'active' ? '● Running...' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'Stopped / Failed' : 'Not started'))"></span>
+                                                                      x-text="partNodeState(part.bp, part.run, idx) === 'done' ? (idx === partLastProgressIdx(part.bp, part.run) ? 'Finished' : 'Done') : (partNodeState(part.bp, part.run, idx) === 'active' ? '● Running...' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'Stopped / Error' : (part.run?.failed ? 'Skipped' : 'Waiting')))"></span>
                                                                 <span class="font-mono"
                                                                       :style="partNodeState(part.bp, part.run, idx) === 'done' ? 'color:#6ee7b7;' : (partNodeState(part.bp, part.run, idx) === 'active' ? 'color:#fda4af;' : (partNodeState(part.bp, part.run, idx) === 'failed' ? 'color:#f87171;' : 'color:#64748b;'))"
-                                                                      x-text="partNodePercent(part.bp, part.run, idx) + '%'"></span>
+                                                                      x-text="partNodeState(part.bp, part.run, idx) === 'failed' ? 'STOPPED' : (partNodeState(part.bp, part.run, idx) === 'pending' && part.run?.failed ? '—' : (partNodePercent(part.bp, part.run, idx) + '%'))"></span>
                                                             </div>
                                                         </div>
 

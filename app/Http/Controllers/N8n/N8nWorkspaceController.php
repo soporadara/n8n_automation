@@ -1071,6 +1071,19 @@ class N8nWorkspaceController extends Controller
                 $docUrl = $draft ? route('n8n.drafts.doc', $draft) : null;
                 $docxUrl = $draft ? route('n8n.drafts.docx', $draft) : null;
 
+                $errorSummary = null;
+                if ($failed) {
+                    $rawIssues = is_array($e->qc_issues) ? implode(' ', array_map('strval', $e->qc_issues)) : (string) ($e->qc_issues ?? '');
+                    if (preg_match('/exceeded the timeout of (\d+) seconds/i', $rawIssues, $tm)) {
+                        $errorSummary = "Timed out at {$tm[1]}s (limit raised to 360s — click Retry)";
+                    } elseif (trim($rawIssues) !== '') {
+                        $cleanErr = trim(preg_replace('/\s+/', ' ', strip_tags($rawIssues)));
+                        $errorSummary = mb_strlen($cleanErr) > 120 ? mb_substr($cleanErr, 0, 117) . '...' : $cleanErr;
+                    } else {
+                        $errorSummary = 'Stopped at QC / adapter step — click Retry';
+                    }
+                }
+
                 return [
                     'id'            => $e->id,
                     'time'          => $e->created_at?->format('M d, H:i:s'),
@@ -1083,6 +1096,7 @@ class N8nWorkspaceController extends Controller
                     'running'       => ! $done && ! $failed,
                     'progress'      => $progress,
                     'stage'         => $stage,
+                    'error_summary' => $errorSummary,
                     'model'         => $e->model ?: 'gemini-2.5-flash',
                     'category'      => $category,
                     'total_steps'   => $totalSteps,
